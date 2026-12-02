@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title">
+  <title id="title">Plice</title>
+  <defs>
+    <linearGradient id="plice-app-gradient" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0FA3A3"/>
+      <stop offset="0.55" stop-color="#24B7B0"/>
+      <stop offset="1" stop-color="#8CC49A"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="4" width="120" height="120" rx="26" fill="#1F2426"/>
+  <path d="M25 115.5V54.1C25 30.7 42.2 12 63.6 12C85.1 12 102.2 30.6 102.2 53.8C102.2 77.2 85.9 95.5 65.5 95.5C55.2 95.5 47.1 89 47.1 80.5C47.1 77.8 50.5 75.6 56.2 74.3C69.7 71.9 81.3 63.6 81.3 52.9C81.3 43.1 73.8 35.3 64.3 35.3C54.5 35.3 46.8 43.1 46.8 53.5V87.4C46.8 101.4 38.6 113 25 115.5Z"
+        fill="url(#plice-app-gradient)"/>
+</svg>

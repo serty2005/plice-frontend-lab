@@ -1,0 +1,261 @@
+import React, { useState, useEffect } from 'react';
+import { MenuItem, ModifierGroup, OrderLine, SelectedModifier } from '../../types';
+import { useI18n } from '../i18n/I18nProvider';
+import { PosButton, PosDialog, PosFormRow, PosSelectableChip, PosTouchInput } from '../ui';
+import { Trash2, Check } from 'lucide-react';
+import { formatMoneyMinor, type CurrencySettings } from '../money';
+
+interface ActionsDialogProps {
+  isOpen: boolean;
+  detailsEditable?: boolean;
+  modifiersEnabled?: boolean;
+  onClose: () => void;
+  line: OrderLine | null;
+  menuItem?: MenuItem | null;
+  currencySettings: CurrencySettings;
+  onUpdateLine: (comment: string, course: number, modifiers: SelectedModifier[]) => void;
+  requiresVoidReason?: boolean;
+  onDeleteLine: (reason?: string) => Promise<boolean>;
+}
+
+export const ActionsDialog: React.FC<ActionsDialogProps> = ({
+  isOpen,
+  detailsEditable = true,
+  modifiersEnabled = false,
+  onClose,
+  line,
+  menuItem,
+  currencySettings,
+  onUpdateLine,
+  requiresVoidReason = false,
+  onDeleteLine,
+}) => {
+  const [comment, setComment] = useState<string>('');
+  const [course, setCourse] = useState<number>(1);
+  const [modifierSelections, setModifierSelections] = useState<SelectedModifier[]>([]);
+  const [modifierErrors, setModifierErrors] = useState<Record<string, string>>({});
+  const [voidReason, setVoidReason] = useState('');
+  const [voidError, setVoidError] = useState('');
+  const [deleting, setDeleting] = useState(false);
+  const { t } = useI18n();
+
+  const lineId = line?.id;
+  // Фоновый reread той же строки не сбрасывает редактируемый комментарий/course.
+  useEffect(() => {
+    if (isOpen && line) {
+      setComment(line.comment || '');
+      setCourse(line.course || 1);
+      setModifierSelections(line.selectedModifiers);
+      setModifierErrors({});
+      setVoidReason('');
+      setVoidError('');
+    }
+  }, [isOpen, lineId]);
+
+  // Выбор строки может переходить null → line → null без размонтирования диалога.
+  useEffect(() => { if (!modifiersEnabled) setModifierSelections(line?.selectedModifiers ?? []); }, [modifiersEnabled, line]);
+
+  if (!line) return null;
+
+  const handleSubmit = () => {
+    const nextErrors: Record<string, string> = {};
+    let valid = true;
+    if (modifiersEnabled) menuItem?.modifierGroups?.forEach((group) => {
+      const count = modifierSelections.filter((selection) => selection.groupId === group.id).length;
+      if (count < group.minRequired) {
+        nextErrors[group.id] = `${t('modals.modifierMinRequired')}: ${group.minRequired}`;
+        valid = false;
+      }
+    });
+    if (!valid) {
+      setModifierErrors(nextErrors);
+      return;
+    }
+    onUpdateLine(comment, course, modifierSelections);
+    onClose();
+  };
+
+  const handleModifierToggle = (group: ModifierGroup, optionId: string, optionName: string, optionPrice: number) => {
+    setModifierSelections((prev) => {
+      const isSelected = prev.some((selection) => selection.groupId === group.id && selection.optionId === optionId);
+      if (group.maxAllowed === 1) {
+        if (isSelected && group.minRequired === 0) {
+          return prev.filter((selection) => selection.groupId !== group.id);
+        }
+        return [
+          ...prev.filter((selection) => selection.groupId !== group.id),
+          { groupId: group.id, groupName: group.name, optionId, optionName, price: optionPrice },
+        ];
+      }
+      const groupSelections = prev.filter((selection) => selection.groupId === group.id);
+      if (isSelected) {
+        return prev.filter((selection) => !(selection.groupId === group.id && selection.optionId === optionId));
+      }
+      if (group.maxAllowed > 0 && groupSelections.length >= group.maxAllowed) {
+        return prev;
+      }
+      return [...prev, { groupId: group.id, groupName: group.name, optionId, optionName, price: optionPrice }];
+    });
+    if (modifierErrors[group.id]) {
+      setModifierErrors((prev) => {
+        const next = { ...prev };
+        delete next[group.id];
+        return next;
+      });
+    }
+  };
+
+  const handleDelete = async () => {
+    if (deleting) return;
+    const reason = voidReason.trim();
+    if (requiresVoidReason && reason.length < 4) {
+      setVoidError(t('waiter.voidReasonRequired'));
+      return;
+    }
+    setDeleting(true);
+    try { if (await onDeleteLine(reason || undefined)) onClose(); } finally { setDeleting(false); }
+  };
+
+  return (
+    <PosDialog
+      isOpen={isOpen}
+      dirty={comment !== (line.comment || '') || course !== (line.course || 1) || (modifiersEnabled && JSON.stringify(modifierSelections) !== JSON.stringify(line.selectedModifiers)) || voidReason !== ''}
+      busy={deleting}
+      onClose={onClose}
+      title={t('modals.lineActionsTitle')}
+      footer={
+        <div className="flex w-full flex-wrap gap-3 justify-between items-center shrink-0">
+          {/* Delete/Void Line Trigger */}
+          <PosButton
+            id="action-void-line-btn"
+            type="button"
+            variant="danger"
+            size="sm"
+            disabled={deleting}
+            onClick={() => void handleDelete()}
+            icon={<Trash2 className="w-4 h-4 shrink-0" />}
+          >
+            <span>{t('modals.deleteLine')}</span>
+          </PosButton>
+
+          <div className="flex flex-wrap gap-2">
+            <PosButton variant="secondary" size="sm" onClick={onClose} disabled={deleting}>
+              {t('common.cancel')}
+            </PosButton>
+            <PosButton 
+              id="action-save-line-btn"
+              variant="primary" 
+              size="sm" 
+              disabled={deleting}
+              onClick={handleSubmit}
+              icon={<Check className="w-4 h-4" />}
+            >
+              {t('common.execute')}
+            </PosButton>
+          </div>
+        </div>
+      }
+    >
+        <div className="flex flex-col gap-5 select-none">
+        {requiresVoidReason ? (
+          <label className="flex flex-col gap-1.5">
+            <span className="font-sans text-xs font-bold tracking-normal text-[var(--pos-text-secondary)]">{t('waiter.voidTitle')}</span>
+            <textarea value={voidReason} onChange={(event) => { setVoidReason(event.target.value); setVoidError(''); }} rows={2} className="w-full border border-[var(--pos-border)] bg-[var(--pos-surface)] p-2 text-sm text-[var(--pos-text-primary)] outline-none focus:border-[var(--pos-action-primary)]" />
+            {voidError ? <span className="text-xs text-[var(--pos-status-danger)]">{voidError}</span> : null}
+          </label>
+        ) : null}
+        
+        {/* Selected dish descriptor */}
+        <div className="p-4 bg-[var(--pos-surface-raised)] border border-[var(--pos-border)]">
+          <span className="font-sans text-xs text-[var(--pos-text-muted)] tracking-normal">{t('modals.orderLine')}</span>
+          <h4 className="font-sans text-sm md:text-base font-bold text-[var(--pos-text-primary)] mt-1">{line.name}</h4>
+          <span className="font-sans text-xs text-[var(--pos-text-secondary)] font-semibold mt-0.5">
+            {t('modals.linePrice')}: {formatMoneyMinor(line.price, currencySettings)} × {line.quantity} {t('common.pieces')} · {t('common.total')}: {formatMoneyMinor(line.totalPrice, currencySettings)}
+          </span>
+        </div>
+
+        {detailsEditable && <>
+        {/* Course Option Button selectors */}
+        <div className="space-y-2">
+          <span className="font-sans text-xs font-bold tracking-normal text-[var(--pos-text-secondary)]">
+            {t('modals.selectCourse')}
+          </span>
+          <div className="grid grid-cols-3 gap-2">
+            {[1, 2, 3].map((num) => {
+              const active = course === num;
+              return (
+                <PosSelectableChip
+                  key={num}
+                  id={`course-btn-${num}`}
+                  active={active}
+                  onClick={() => setCourse(num)}
+                  className="h-12"
+                >
+                  {num} {t('common.course')}
+                </PosSelectableChip>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Free text commentaries input row */}
+        <PosFormRow
+          label={t('common.comment')}
+          id="item-comment-input"
+        >
+          <PosTouchInput
+            id="item-comment-input"
+            keyboardKind="text"
+            label={t('common.comment')}
+            className="w-full h-12 border border-[var(--pos-border)] px-4 font-sans text-sm bg-[var(--pos-surface)] text-[var(--pos-text-primary)] rounded-[var(--pos-radius-control)] outline-none focus:border-[var(--pos-border-strong)]"
+            placeholder={t('modals.editComment')}
+            value={comment}
+            onChange={setComment}
+          />
+        </PosFormRow>
+        </>}
+
+        {modifiersEnabled && menuItem?.modifierGroups?.length ? (
+          <div className="space-y-4">
+            <span className="font-sans text-xs font-bold tracking-normal text-[var(--pos-text-secondary)]">
+              {t('modals.modifiers')}
+            </span>
+            {menuItem.modifierGroups.map((group) => {
+              const hasError = modifierErrors[group.id];
+              return (
+                <div key={group.id} className="space-y-2">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-sans text-xs font-bold text-[var(--pos-text-secondary)]">
+                      {group.name}
+                    </span>
+                    <span className="font-sans text-xs text-[var(--pos-text-muted)]">
+                      {group.minRequired} / {group.maxAllowed || '∞'}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {group.options.map((option) => {
+                      const isSelected = modifierSelections.some((selection) => selection.groupId === group.id && selection.optionId === option.id);
+                      return (
+                        <PosSelectableChip
+                          key={option.id}
+                          active={isSelected}
+                          onClick={() => handleModifierToggle(group, option.id, option.name, option.price)}
+                          className="px-3 flex items-center justify-between text-left font-sans normal-case tracking-normal"
+                        >
+                          <span className="min-w-0 break-words">{option.name}</span>
+                          <span className="font-sans font-bold shrink-0 ml-2">{option.price > 0 ? `+${formatMoneyMinor(option.price, currencySettings)}` : formatMoneyMinor(option.price, currencySettings)}</span>
+                        </PosSelectableChip>
+                      );
+                    })}
+                  </div>
+                  {hasError && <span className="text-xs font-semibold text-[var(--pos-status-danger)]">{hasError}</span>}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+      </div>
+    </PosDialog>
+  );
+};

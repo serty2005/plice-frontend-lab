@@ -1,0 +1,135 @@
+// Synthetic Edge boundary. Unknown requests are deliberately left to the launcher.
+const date = '2026-01-01T10:00:00Z';
+const restaurant = 'lab-restaurant';
+const node = 'lab-edge';
+const fixture = { id: 'lab-notification', restaurant_id: restaurant, node_device_id: node, notification_key: 'lab-event', kind: 'incident', level: 'warning', scope: 'system', page: '', source: 'Lab', error_code: 'LAB_EVENT', title: 'Тестовое событие', message: 'Синтетическое уведомление информцентра', support_details: '', occurrence_count: 1, first_seen_at: date, last_seen_at: date, created_at: date, updated_at: date };
+const employee = 'lab-employee';
+const managerPermissions = ['pos.employee_shift.view_current', 'pos.employee_shift.open', 'pos.employee_shift.close', 'pos.employee_shift.recent', 'pos.cash_session.view_current', 'pos.cash_session.open', 'pos.cash_session.close', 'pos.cash_drawer.record_event', 'pos.shift.summary.view', 'pos.floor.view', 'pos.menu.view', 'pos.order.view', 'pos.order.create', 'pos.check.view', 'pos.payment.cash'];
+const cashierPermissions = managerPermissions.filter(p => !['pos.cash_drawer.record_event', 'pos.shift.summary.view'].includes(p));
+const stamp = () => new Date().toISOString();
+const baseShift = () => ({ id: 'lab-shift', restaurant_id: restaurant, device_id: node, opened_by_employee_id: employee, closed_by_employee_id: null, status: 'open', opened_at: date, closed_at: null, opening_cash_amount: 5000, closing_cash_amount: null, created_at: date, updated_at: date });
+const baseCash = () => ({ ...baseShift(), id: 'lab-cash', edge_cash_session_id: 'lab-cash', shift_id: 'lab-shift', sales_point_id: 'lab-sales-point' });
+export function createState() { return { notifications: [{ ...fixture }], shift: baseShift(), cash: baseCash(), listeners: new Set(), sequence: 0, commands: new Map(), orders: [] }; }
+function publish(state, settings, scope) {
+  if (settings?.events === false || settings?.events === 0 || settings?.events === 'off') return;
+  const event = { id: String(++state.sequence), type: 'pos.snapshot.invalidate', scope };
+  for (const listener of state.listeners) listener(event);
+}
+function summary(state) { return { cash_session_id: state.cash.id, status: state.cash.status, restaurant_id: restaurant, device_id: node, sales_point_id: 'lab-sales-point', sales_point_name: 'Main', sales_point_label: 'Main', cashier_shift_id: 'lab-shift', business_date_local: '2026-01-01', opened_at: date, closed_at: state.cash.closed_at, opening_cash_amount: 5000, actual_closing_cash_amount: state.cash.closing_cash_amount, expected_cash_amount: 5000, expected_cash_before_withdrawal: 5000, withdrawal_mode: null, withdrawal_amount: null, expected_cash_after_withdrawal: null, variance_amount: null, gross_amount: 0, refund_amount: 0, cancellation_amount: 0, net_amount: 0, check_count: 0, refunded_check_count: 0, cancelled_operation_count: 0, cash_drawer_in_amount: 0, cash_drawer_out_amount: 0, cash_drawer_event_count: 0, cash_drawer_breakdown: [], payment_methods: [], waiters: [], report_verification_state: 'not_generated', generated_report_ids: [], incomplete: false, freshness_marker: date, generated_at: stamp() }; }
+
+export async function handle({ method, path, body, state, settings, query }) {
+  const prefix = '/api/v1';
+  if (!path.startsWith(prefix + '/')) return;
+  const route = path.slice(prefix.length);
+  const ok = body => ({ status: 200, body });
+  const now = stamp();
+  const isCashier = settings?.role === 'cashier';
+  const permissions = isCashier ? cashierPermissions : managerPermissions;
+  const entitlements = { 'table-mode': true, 'kitchen-mode': true, 'waiter-space': true };
+  if (method === 'GET' && route === '/system/startup-status') return ok({ bootstrap_ready: true, paired: true, node_device_id: node, restaurant_id: restaurant, edge_version: 'lab', cloud_version: 'lab', sales_point_ready: true, employees_ready: true, session_epoch: 'lab-epoch' });
+  if (method === 'GET' && route === '/system/pairing-status') return ok({ paired: true, ready: true, node_device_id: node, restaurant_id: restaurant, identity: { id: node, node_device_id: node, restaurant_id: restaurant, status: 'paired', paired_at: date } });
+  if (method === 'GET' && route === '/system/provisioning-status') return ok({ node_device_id: node, restaurant_id: restaurant, status: 'paired', paired: true, ready: true });
+  if (method === 'GET' && route === '/license/entitlements') return ok({ tenant_id: restaurant, server_id: node, version: 1, status: 'active', entitlements, issued_at: date, expires_at: '2099-01-01T00:00:00.000Z' });
+  if (method === 'GET' && route === '/license/capabilities') return ok({ scope: { tenant_id: restaurant, server_id: node }, generation: 'lab', server_now: now, valid_until: '2099-01-01T00:00:00.000Z', allowed: Object.keys(entitlements) });
+  if ((method === 'POST' && route === '/auth/pin-login') || (method === 'GET' && route === '/auth/session')) return ok({ session: { id: 'lab-session', restaurant_id: restaurant, node_device_id: node, client_device_id: body?.client_device_id || query?.get('client_device_id') || 'lab-client', employee_id: employee, status: 'active', started_at: date, last_seen_at: now }, actor: { employee_id: employee, restaurant_id: restaurant, role_id: isCashier ? 'lab-cashier' : 'lab-manager', name: isCashier ? 'Lab Cashier' : 'Lab Manager', permissions }, permissions });
+  if (method === 'POST' && route === '/auth/logout') return ok({});
+  if (method === 'GET' && route === '/waiter/context') return ok({ restaurant_id: restaurant, employee_id: employee });
+  if (method === 'GET' && route === '/ui/settings') return ok({ role_layouts_enabled: false });
+  if (method === 'GET' && route === '/orders/behavior') return ok({ restaurant_id: restaurant });
+  if (method === 'GET' && route === '/currency') return ok({ currency_code: 'IDR', symbol: 'Rp', minor_unit_digits: 0, locale: 'id-ID', display_name: 'Indonesian rupiah' });
+  if (method === 'GET' && route === '/payment-methods') return ok([{ code: 'cash', name: 'Cash', kind: 'cash', enabled: true, requires_provider: false, affects_cash_drawer: true }]);
+  if (method === 'GET' && ['/menu/items', '/orders/closed', '/cash-drawer-events', '/catalog/folders', '/reports/provider-commissions'].includes(route)) return ok([]);
+  if (method === 'GET' && route === '/reports/settlements') return ok({ sales: [], settlements: [], pending_compensations_count: 0 });
+  if (method === 'GET' && route === '/orders/active') return ok(state.orders);
+  if (method === 'POST' && route === '/orders') {
+    const table = typeof body?.table_id === 'string' ? body.table_id : '';
+    if (!/^lab-(?:floor|terrace)-table-\d+$/.test(table) || !Number.isInteger(body?.guest_count) || body.guest_count < 1) {
+      return { status: 400, body: { error: { code: 'VALIDATION_ERROR', message: 'Select a synthetic table and guest count' } } };
+    }
+    const id = 'lab-order-' + (state.orders.length + 1);
+    const order = { id, edge_order_id: id, restaurant_id: restaurant, device_id: node, shift_id: state.shift.id,
+      status: 'open', version: 1, table_id: table, table_name: body.table_name ?? '', guest_count: body.guest_count,
+      opened_at: now, created_at: now, updated_at: now, lines: [] };
+    state.orders.push(order);
+    return ok(order);
+  }
+  if (method === 'GET' && route.startsWith('/orders/lab-order-')) {
+    const order = state.orders.find(row => route === '/orders/' + row.id);
+    if (order) return ok(order);
+  }
+  if (method === 'GET' && route === '/employee-shifts/current') return ok(state.shift.status === 'open' ? state.shift : null);
+  if (method === 'GET' && route === '/employee-shifts/recent') return ok([state.shift]);
+  if (method === 'GET' && route === '/cash-shifts/current') return ok(state.cash.status === 'open' ? state.cash : null);
+  if (method === 'GET' && route === '/cash-shifts/opening-preview') return ok({ opening_cash_amount: 5000, carried_over: true });
+  if (method === 'GET' && route === '/cash-shifts/lab-cash/summary') return ok(summary(state));
+  if (method === 'POST' && route === '/employee-shifts/open') { state.shift = baseShift(); publish(state, settings, 'staff'); return ok(state.shift); }
+  if (method === 'POST' && route === '/cash-shifts/open') { state.cash = baseCash(); publish(state, settings, 'cash_session'); return ok(state.cash); }
+  if (method === 'POST' && route === '/employee-shifts/lab-shift/close') {
+    if (state.cash.status === 'open') return { status: 409, body: { code: 'CASH_SESSION_OPEN', message: 'Cash session is open' } };
+    if (state.shift.status === 'closed') return { status: 409, body: { code: 'SHIFT_ALREADY_CLOSED', message: 'Shift is closed' } };
+    Object.assign(state.shift, { status: 'closed', closed_at: now, updated_at: now, closed_by_employee_id: employee }); publish(state, settings, 'staff'); return ok(state.shift);
+  }
+  if (method === 'POST' && route === '/cash-shifts/lab-cash/close') {
+    if (body?.command_id && state.commands.has(body.command_id)) return ok(state.commands.get(body.command_id));
+    if (state.cash.status === 'closed') return { status: 409, body: { code: 'CASH_SESSION_ALREADY_CLOSED', message: 'Cash session is closed' } };
+    Object.assign(state.cash, { status: 'closed', closed_at: now, updated_at: now, closed_by_employee_id: employee, closing_cash_amount: body?.closing_cash_amount ?? 0 });
+    if (body?.command_id) state.commands.set(body.command_id, { ...state.cash });
+    publish(state, settings, 'cash_session'); return ok(state.cash);
+  }
+  if (method === 'GET' && route === '/ui/notifications') return ok(state.notifications);
+  if (method === 'POST' && route === '/ui/notifications') {
+    const existing = state.notifications.find(n => n.notification_key === body.notification_key);
+    if (existing) { Object.assign(existing, body, { occurrence_count: existing.occurrence_count + 1, last_seen_at: new Date().toISOString() }); }
+    else state.notifications.push({ ...fixture, ...body, id: `lab-notification-${state.notifications.length + 1}`, occurrence_count: 1 });
+    publish(state, settings, 'info_center'); return ok(state.notifications);
+  }
+  if (method === 'POST' && route === '/ui/notifications/recover') {
+    const item = state.notifications.find(n => n.notification_key === body.notification_key);
+    if (item) item.recovered_at = new Date().toISOString();
+    publish(state, settings, 'info_center'); return ok(state.notifications);
+  }
+  if (method === 'POST' && route === '/ui/notifications/clear-acknowledged') {
+    state.notifications = state.notifications.filter(n => !n.acknowledged_at); publish(state, settings, 'info_center'); return ok(state.notifications);
+  }
+  const match = route.match(/^\/ui\/notifications\/([^/]+)(?:\/(read|acknowledge))?$/);
+  if (match && ((method === 'POST' && match[2]) || (method === 'DELETE' && !match[2]))) {
+    const item = state.notifications.find(n => n.id === decodeURIComponent(match[1]));
+    if (item && method === 'DELETE') state.notifications = state.notifications.filter(n => n !== item);
+    else if (item) item[match[2] === 'read' ? 'read_at' : 'acknowledged_at'] = new Date().toISOString();
+    publish(state, settings, 'info_center'); return ok(state.notifications);
+  }
+  if (method === 'GET' && route === '/floor-plans') return ok([{ id: 'lab-floor', restaurant_id: restaurant, name: 'Основной зал', active: true }, { id: 'lab-terrace', restaurant_id: restaurant, name: 'Терраса', active: true }]);
+  if (method === 'GET' && route === '/floor/sections') return ok([{ id: 'lab-section', restaurant_id: restaurant, name: 'Основной зал', mode: 'hall_section', floor_plan_id: 'lab-floor', is_default: true, is_active: true, version: 1 }, { id: 'lab-terrace-section', restaurant_id: restaurant, name: 'Терраса', mode: 'hall_section', floor_plan_id: 'lab-terrace', is_default: false, is_active: true, version: 1 }]);
+  if (method === 'GET' && route === '/tables') {
+    const floor = query?.get('floor_plan_id') || 'lab-floor';
+    if (!['lab-floor', 'lab-terrace'].includes(floor)) return ok([]);
+    const terrace = floor === 'lab-terrace';
+    const count = ({ large: 250, stress: 500 })[settings?.dataset] ?? 4;
+    const rowHeight = 96 / Math.ceil(count / 20);
+    return ok(Array.from({ length: count }, (_, i) => ({ id: `${floor}-table-${i + 1}`, restaurant_id: restaurant, floor_plan_id: floor, section_id: terrace ? 'lab-terrace-section' : 'lab-section', is_default: false, name: `${terrace ? 'T' : 'A'}${i + 1}`, seats: terrace ? 2 : 4, active: true, layout: { x_percent: String(2 + (i % 20) * 4.8), y_percent: String(2 + Math.floor(i / 20) * rowHeight), width_percent: '3', height_percent: String(Math.min(5, rowHeight * 0.8)), shape: terrace ? 'circle' : 'rectangle', rotation_degrees: 0 } })));
+  }
+}
+export function stream({ path, request, response, settings, getSettings, state }) {
+  if (path !== '/api/v1/ui/events' && path !== '/api/v1/system/events') return false;
+  response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+  response.write(': lab connected\n\n');
+  const listener = event => response.write(`data: ${JSON.stringify(event)}\n\n`);
+  state.listeners.add(listener);
+  if (settings?.events !== false && settings?.events !== 0 && settings?.events !== 'off') listener({ id: String(++state.sequence), type: 'pos.snapshot.required', scope: path.includes('/ui/') ? 'info_center' : 'all' });
+  const timer = setInterval(() => response.write(': keepalive\n\n'), 15000);
+  let previous = Date.now(), credits = 0;
+  const generator = setInterval(() => {
+    const now = Date.now();
+    const rate = Number((getSettings?.() ?? settings)?.events);
+    if (!Number.isFinite(rate) || rate <= 0) credits = 0;
+    else {
+      credits += (now - previous) * rate / 60000;
+      const count = Math.floor(credits);
+      credits -= count;
+      for (let i = 0; i < count; i++) listener({ id: String(++state.sequence), type: 'pos.snapshot.invalidate', scope: path.includes('/ui/') ? 'info_center' : 'all' });
+    }
+    previous = now;
+  }, 250);
+  request.on('close', () => { clearInterval(timer); clearInterval(generator); state.listeners.delete(listener); });
+  return true;
+}

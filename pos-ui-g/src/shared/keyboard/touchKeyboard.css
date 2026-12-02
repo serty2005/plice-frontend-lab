@@ -1,0 +1,101 @@
+/*
+ * react-simple-keyboard рендерит собственную DOM-структуру (.hg-theme-default/.hg-button/...)
+ * вне контроля Tailwind classNames, поэтому дизайн-токены темы (--pos-*) подключаются точечным
+ * переопределением библиотечных классов, а не inline-утилитами, как в остальном pos-ui-g.
+ * Здесь нет собственных цветов — только --pos-* переменные, поэтому переопределение работает
+ * одинаково для всех 4 цветовых схем и light/dark без дублирования.
+ */
+
+.pos-touch-keyboard-wrap {
+  width: 100%;
+}
+
+.pos-touch-keyboard-wrap.pos-touch-keyboard-disabled {
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+.pos-touch-keyboard.hg-theme-default {
+  background-color: var(--pos-surface-raised);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-control);
+  padding: 8px;
+  font-family: var(--font-sans);
+  box-shadow: none;
+  width: 100%;
+}
+
+.pos-touch-keyboard.hg-theme-default .hg-row:not(:last-child) {
+  margin-bottom: 6px;
+}
+
+.pos-touch-keyboard.hg-theme-default .hg-row .hg-button-container,
+.pos-touch-keyboard.hg-theme-default .hg-row .hg-button:not(:last-child) {
+  margin-right: 6px;
+}
+
+.pos-touch-keyboard.hg-theme-default .hg-button {
+  background-color: var(--pos-action-secondary);
+  border: 1px solid var(--pos-border);
+  border-radius: var(--pos-radius-control);
+  box-shadow: none;
+  color: var(--pos-text-primary);
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 16px;
+  height: 52px;
+  transition: background-color 0.1s ease, border-color 0.1s ease;
+}
+
+.pos-touch-keyboard.hg-theme-default.hg-layout-numeric .hg-button {
+  height: 56px;
+  width: auto;
+}
+
+.pos-touch-keyboard.hg-theme-default .hg-button:hover {
+  background-color: var(--pos-action-secondary-hover);
+}
+
+.pos-touch-keyboard.hg-theme-default .hg-button.hg-activeButton {
+  background-color: var(--pos-action-primary);
+  border-color: var(--pos-action-primary);
+  color: var(--pos-on-action);
+}
+
+.pos-touch-keyboard.hg-theme-default .hg-button:focus-visible {
+  outline: 2px solid var(--pos-focus-ring);
+  outline-offset: 1px;
+}
+
+/* Управляющие клавиши (Clear/Backspace/Shift/Lang/Symbols/ABC) — визуально как
+   secondary/ghost control, тем же паттерном, что PosIconButton/PosSelectableChip. */
+.pos-touch-keyboard.hg-theme-default .hg-functionBtn,
+.pos-touch-keyboard.hg-theme-default .hg-button-bksp,
+.pos-touch-keyboard.hg-theme-default .hg-button-clear,
+.pos-touch-keyboard.hg-theme-default .hg-button-shift,
+.pos-touch-keyboard.hg-theme-default .hg-button-lang,
+.pos-touch-keyboard.hg-theme-default .hg-button-symbols,
+.pos-touch-keyboard.hg-theme-default .hg-button-abc {
+  background-color: var(--pos-surface);
+  color: var(--pos-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.pos-touch-keyboard.hg-theme-default .hg-button-space {
+  flex-grow: 6;
+}
+
+/* В коротком landscape клавиши сохраняют touch target, панель занимает меньше высоты. */
+@media (max-height: 600px) {
+  .pos-touch-keyboard.hg-theme-default .hg-button { height: 48px; }
+  .pos-touch-keyboard.hg-theme-default { padding: 6px; }
+}
+
+/* Сенсорная панель оставляет место для header/footer формы в коротком landscape. */
+.pos-keyboard-panel { display: flex; flex-direction: column; max-height: min(55dvh, calc(100dvh - 240px)); }
+.pos-touch-keyboard-text .pos-touch-keyboard.hg-theme-default .hg-row { flex-wrap: wrap; gap: 6px; }
+.pos-touch-keyboard-text .pos-touch-keyboard.hg-theme-default .hg-row .hg-button { flex: 1 0 48px; min-width: 48px; margin-right: 0; }
+.pos-touch-keyboard-text .pos-touch-keyboard.hg-theme-default .hg-row .hg-button-space { flex-grow: 6; }

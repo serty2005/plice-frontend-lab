@@ -1,0 +1,56 @@
+{
+  "name": "plice-frontend-lab",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "^24.0"
+  },
+  "scripts": {
+    "dev": "node lab/dev.mjs",
+    "dev:cloud": "node lab/dev.mjs cloud",
+    "dev:edge": "node lab/dev.mjs edge",
+    "dev:platform": "node lab/dev.mjs platform",
+    "lint": "npm run typecheck",
+    "typecheck": "tsc --noEmit && npm exec -- tsc --noEmit -p cloud-ui-g/tsconfig.json && npm exec -- tsc --noEmit -p pos-ui-g/tsconfig.json && npm exec -- tsc --noEmit -p platform-ui-g/tsconfig.json",
+    "test": "vitest run --config lab/vitest.config.mjs && node --test lab-v2/cloud/mock.test.mjs && node lab-v2/edge/smoke.mjs",
+    "test:e2e": "playwright test",
+    "build": "node lab/build.mjs",
+    "verify:publication": "node scripts/verify-publication.mjs",
+    "measure": "node scripts/measure.mjs",
+    "preview": "node lab/dev.mjs --preview"
+  },
+  "dependencies": {
+    "@fontsource-variable/onest": "5.3.1",
+    "@fontsource/inter": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "lucide-react": "0.546.0",
+    "motion": "12.40.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "react-simple-keyboard": "3.8.247",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.60.0",
+    "@tailwindcss/vite": "4.3.0",
+    "@types/node": "24.10.1",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "19.2.4",
+    "@vitejs/plugin-react": "5.2.0",
+    "tailwindcss": "4.3.0",
+    "typescript": "5.8.3",
+    "vite": "6.4.6",
+    "vitest": "4.1.12"
+  },
+  "workspaces": [
+    "cloud-ui-g",
+    "pos-ui-g",
+    "platform-ui-g"
+  ],
+  "overrides": {
+    "vite": "$vite",
+    "vitest": "$vitest",
+    "zod": "$zod"
+  }
+}

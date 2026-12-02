@@ -1,0 +1,29 @@
+import { useEffect, useState } from 'react';
+import { getSession, type SessionProfile } from '../features/session/api';
+import { OrganizationsRegistry } from '../features/organizations/OrganizationsRegistry';
+import { PlatformOverviewPage } from '../features/overview/PlatformOverviewPage';
+import { MonitoringPage } from '../features/monitoring/MonitoringPage';
+import { useI18n } from '../shared/i18n/I18nProvider';
+import { AppShell } from './AppShell';
+import { NAV_ITEMS } from './Sidebar';
+import { useRoute } from './useRoute';
+
+const allowed = ['/platform-overview', '/organizations', '/platform-monitoring'];
+
+/** Read-only public snapshot assembly; all unsupported routes remain unavailable. */
+export function PlatformApp() {
+  const { t } = useI18n();
+  const route = useRoute();
+  const [profile, setProfile] = useState<SessionProfile | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => { void getSession().then(value => { if (value?.platformAdmin) setProfile(value); else setFailed(true); }, () => setFailed(true)); }, []);
+  const navigate = (path: string) => { if (allowed.includes(path)) route.navigate(path); };
+  if (!profile) return <main className="platform-shell"><p role={failed ? 'alert' : 'status'}>{t(failed ? 'session.unavailable' : 'session.loading')}</p></main>;
+  return <AppShell mode="platform" navItems={NAV_ITEMS.filter(item => item.mode === 'platform' && allowed.includes(item.path))} activePath={route.path} onNavigate={navigate}
+    session={{ email: profile.email, emailVerified: profile.emailVerified, roleLabel: '' }}>
+    {route.path === '/platform-overview' && <PlatformOverviewPage onNavigate={navigate} />}
+    {route.path === '/organizations' && <OrganizationsRegistry />}
+    {route.path === '/platform-monitoring' && <MonitoringPage />}
+    {!allowed.includes(route.path) && <p role="alert">{t('session.unavailable')}</p>}
+  </AppShell>;
+}
