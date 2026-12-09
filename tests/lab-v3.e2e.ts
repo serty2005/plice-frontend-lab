@@ -150,3 +150,13 @@ test('Cloud inventory documents launch renders its first page', async ({ page })
   const frame = page.frameLocator('iframe[title="Cloud UI"]');
   await expect(frame.locator('tbody tr')).toHaveCount(50);
 });
+
+test('Cloud catalog browse launch opens the large catalog', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-08' }).getByRole('button', { name: 'Load launch' }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'CLOUD-08', dataset: 'catalog-xl' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.getByRole('row', { name: /Nasi Goreng/ })).toBeVisible();
+});

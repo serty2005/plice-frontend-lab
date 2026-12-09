@@ -32,8 +32,17 @@ export function createState(settings={}) {
   const source=collections[path][0]; collections[path].push({...source,id:`${id}-${n}`,restaurant_id:`restaurant-${n}`,...(id==='menu'?{category_id:`category-${n}`}:{})});
  }
  if(dataset==='empty') for(const key of Object.keys(collections)) if(key.startsWith('/master-data/catalog/')||key.startsWith('/master-data/modifiers/')||key.startsWith('/master-data/menu/')) collections[key]=[];
- const count=({large:100,stress:1000,edge:4})[dataset]||1, items=collections['/master-data/catalog/items'];
+ const count=({large:100,stress:1000,edge:4,'catalog-xl':2000})[dataset]||1, items=collections['/master-data/catalog/items'];
  for(let n=2;n<=count;n++) items.push({...items[0],id:`item-${n}`,name:dataset==='edge'?['','Crème brûlée 🍮','Free item — 零','Very long '+ 'catalog name '.repeat(12)][n-1]:`Demo item ${String(n).padStart(4,'0')}`,sku:`LAB-${n}`,status:dataset==='edge'&&n===3?'draft':dataset==='edge'&&n===4?'archived':'published'});
+ if(dataset==='catalog-xl') {
+  const folders=collections['/master-data/catalog/folders'];
+  for(let n=2;n<=41;n++) folders.push({...base,id:`folder-${n}`,parent_id:n<=9?'folder-1':`folder-${2+((n-10)%8)}`,name:`Catalog folder ${String(n).padStart(2,'0')}`,sort_order:n});
+  for(let n=1;n<items.length;n++) items[n].folder_id=`folder-${2+(n%40)}`;
+  const tags=collections['/master-data/catalog/tags'], categories=collections['/master-data/catalog/analytics-categories'];
+  for(let n=2;n<=5;n++) { tags.push({...base,id:`tag-${n}`,name:`Tag ${n}`,code:`TAG-${n}`}); categories.push({...base,id:`analytics-${n}`,name:`Category ${n}`,code:`CATEGORY-${n}`}); }
+  const links=collections['/master-data/catalog/item-tags'];
+  for(let n=1;n<items.length;n++) links.push({catalog_item_id:items[n].id,tag_id:`tag-${1+(n%5)}`,cloud_version:1,created_at:now});
+ }
  if(dataset==='large'||dataset==='stress') {
   const options=collections['/master-data/modifiers/options'];
   for(let n=2;n<=100;n++) options.push({...options[0],id:`option-${n}`,name:`Option ${String(n).padStart(3,'0')}`});

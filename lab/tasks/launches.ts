@@ -122,6 +122,19 @@ export const launches: Launch[] = [
     codeEntry: ['cloud-ui-g/src/features/inventory/documents/InventoryDocumentsWorkspace.tsx', 'cloud-ui-g/src/shared/ui/DataTable.tsx'],
   },
   {
+    id: 'CLOUD-08',
+    workspace: 'cloud',
+    title: 'Catalog browse and item editor',
+    area: 'catalog',
+    preset: { start: '/?route=catalog&restaurant=restaurant-1', role: 'organization_manage', dataset: 'catalog-xl', viewport: 'full' },
+    steps: [
+      'Browse the folder tree and search for Nasi Goreng.',
+      'Open the item and its menu positions for Demo Restaurant.',
+      'Edit the price and save the position.',
+    ],
+    codeEntry: ['cloud-ui-g/src/features/catalog/CatalogPage.tsx', 'cloud-ui-g/src/features/catalog/api.ts'],
+  },
+  {
     id: 'EDGE-01',
     workspace: 'edge',
     title: 'Info Center under a notification burst',

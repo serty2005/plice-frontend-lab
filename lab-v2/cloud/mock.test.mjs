@@ -14,3 +14,22 @@ test('menu update and restaurant scoping',async()=>{const s=createState({dataset
 test('bulk menu update applies and rejects unknown catalog without partial writes',async()=>{const s=createState({dataset:'large'}),p='/master-data/menu/items/bulk-change';const good={restaurant_id:'restaurant-1',availability_json:'{}',changes:[{catalog_item_id:'item-1',price:100,status:'published'},{catalog_item_id:'item-2',price:200,status:'published'}]};assert.equal((await call(s,'POST',p,good)).body.length,2);const before=structuredClone(s.collections);assert.equal((await call(s,'POST',p,{...good,changes:[good.changes[0],{...good.changes[1],catalog_item_id:'missing'}]})).status,400);assert.deepEqual(s.collections,before)});
 
 test('inventory documents paginate and reset',async()=>{const settings={dataset:'large',role:'organization_manage'},state=createState(settings);const get=offset=>handle({method:'GET',path:'/api/v1/inventory/documents/',query:new URLSearchParams({restaurant_id:'restaurant-1',limit:'50',offset:String(offset)}),settings,state});const first=(await get(0)).body,second=(await get(50)).body;assert.equal(first.length,50);assert.equal(second.length,50);assert.equal((await get(100)).body.length,0);assert.notEqual(first[0].id,second[0].id);assert.deepEqual(createState(settings).documents,state.documents)});
+
+test('catalog-xl has linked folders and supports editing catalog and menu items',async()=>{
+ const config={dataset:'catalog-xl',role:'organization_manage'},state=createState(config);
+ const get=path=>handle({state,method:'GET',path:'/api/v1'+path,settings:config});
+ const items=(await get('/master-data/catalog/items')).body, folders=(await get('/master-data/catalog/folders')).body;
+ const tags=(await get('/master-data/catalog/tags')).body, categories=(await get('/master-data/catalog/analytics-categories')).body;
+ assert.equal(items.length,2000); assert.ok(folders.length>=30); assert.ok(folders.some(folder=>folder.parent_id));
+ const folderIds=new Set(folders.map(folder=>folder.id));
+ assert.ok(folders.every(folder=>!folder.parent_id||folderIds.has(folder.parent_id)));
+ assert.ok(items.every(item=>folderIds.has(item.folder_id)));
+ assert.ok(tags.length>0&&categories.length>0);
+ const tagIds=new Set(tags.map(tag=>tag.id)),itemIds=new Set(items.map(item=>item.id));
+ assert.ok((await get('/master-data/catalog/item-tags')).body.every(link=>tagIds.has(link.tag_id)&&itemIds.has(link.catalog_item_id)));
+ const changed=await handle({state,method:'PATCH',path:'/api/v1/master-data/catalog/items/item-1',body:{name:'Updated item'},settings:config});
+ assert.equal(changed.body.name,'Updated item'); assert.equal((await get('/master-data/catalog/items')).body[0].name,'Updated item');
+ const price=await handle({state,method:'PATCH',path:'/api/v1/master-data/menu/items/menu-1',body:{price:55000},settings:config});
+ assert.equal(price.body.price,55000); assert.equal((await get('/master-data/menu/items')).body[0].price,55000);
+ assert.equal(createState(config).collections['/master-data/menu/items'][0].price,45000);
+});
