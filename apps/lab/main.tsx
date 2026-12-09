@@ -8,7 +8,7 @@ import './style.css';
 
 const workspaces = {
   cloud: { title: 'Cloud UI', icon: Cloud, description: 'Open the Cloud Manager with a synthetic restaurant.', roles: ['organization_manage', 'reader'] },
-  edge: { title: 'Edge UI', icon: Monitor, description: 'Open POS on a synthetic terminal and choose a viewport.', roles: ['cashier', 'manager'] },
+  edge: { title: 'Edge UI', icon: Monitor, description: 'Open POS on a synthetic terminal and choose a viewport.', roles: ['cashier', 'manager', 'kitchen'] },
   platform: { title: 'Platform UI', icon: PanelsTopLeft, description: 'Open the Platform workspace for synthetic organizations.', roles: ['admin', 'operator', 'customer'] },
 };
 type Area = keyof typeof workspaces;
