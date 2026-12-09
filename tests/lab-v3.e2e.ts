@@ -142,6 +142,18 @@ test('Edge uses the cashier actor, opens Info Center and reloads after local SSE
   await notifications;
 });
 
+test('Cloud launch cards stay clickable at desktop and narrow widths', async ({ page }) => {
+  for (const width of [1280, 800]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('/?area=cloud');
+    await page.getByText('Launch catalog', { exact: true }).click();
+    for (const id of ['CLOUD-01', 'CLOUD-02', 'CLOUD-03', 'CLOUD-04', 'CLOUD-05', 'CLOUD-06', 'CLOUD-07', 'CLOUD-08', 'CLOUD-09', 'CLOUD-10']) {
+      await page.locator('article').filter({ hasText: id }).getByRole('button', { name: 'Load launch', exact: true }).click();
+      expect(new URL(page.url()).searchParams.get('exercise')).toBe(id);
+    }
+  }
+});
+
 test('Cloud inventory documents launch renders its first page', async ({ page }) => {
   await page.goto('/?area=cloud');
   await page.getByText('Launch catalog', { exact: true }).click();
