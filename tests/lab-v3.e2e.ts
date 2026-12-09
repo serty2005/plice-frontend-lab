@@ -195,3 +195,16 @@ test('Cloud owner dashboard launch renders sales and settlements', async ({ page
   await expect(frame.getByText('Food', { exact: true }).first()).toBeVisible();
   await expect(frame.getByText(/restaurant.*cash/i).first()).toBeVisible();
 });
+
+test('Platform registry launch opens the large dataset and monitoring', async ({ page }) => {
+  await page.goto('/?area=platform');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'PLATFORM-04' }).getByRole('button', { name: 'Load launch', exact: true }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'PLATFORM-04', dataset: 'platform-xl', role: 'admin' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Platform UI"]');
+  await expect(frame.locator('tbody tr')).toHaveCount(25);
+  await frame.getByRole('link', { name: 'Monitoring', exact: true }).first().click();
+  await expect(frame.getByRole('heading', { name: 'Monitoring', exact: true })).toBeVisible();
+  await expect(frame.locator('tbody tr')).toHaveCount(25);
+});

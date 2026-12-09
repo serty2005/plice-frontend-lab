@@ -13,7 +13,7 @@
     "dev:platform": "node lab/dev.mjs platform",
     "lint": "npm run typecheck",
     "typecheck": "tsc --noEmit && npm exec -- tsc --noEmit -p cloud-ui-g/tsconfig.json && npm exec -- tsc --noEmit -p pos-ui-g/tsconfig.json && npm exec -- tsc --noEmit -p platform-ui-g/tsconfig.json",
-    "test": "vitest run --config lab/vitest.config.mjs && node --test lab-v2/cloud/mock.test.mjs && node lab-v2/edge/smoke.mjs",
+    "test": "vitest run --config lab/vitest.config.mjs && node --test lab-v2/cloud/mock.test.mjs lab-v2/platform/mock.test.mjs && node lab-v2/edge/smoke.mjs",
     "test:e2e": "playwright test",
     "build": "node lab/build.mjs",
     "verify:publication": "node scripts/verify-publication.mjs",

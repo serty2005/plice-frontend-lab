@@ -323,4 +323,13 @@ export const launches: Launch[] = [
     ],
     codeEntry: ['platform-ui-g/src/features/monitoring/MonitoringPage.tsx', 'platform-ui-g/src/features/monitoring/incidentApi.ts'],
   },
+  {
+    id: 'PLATFORM-04',
+    workspace: 'platform',
+    title: 'Organization registry at scale',
+    area: 'organizations',
+    preset: { start: '/organizations', role: 'admin', dataset: 'platform-xl', viewport: 'full' },
+    steps: ['Open the organization registry and search for a name.', 'Move through the registry pages.', 'Open monitoring and move through the incident pages.'],
+    codeEntry: ['platform-ui-g/src/features/organizations/OrganizationsRegistry.tsx', 'platform-ui-g/src/features/monitoring/MonitoringPage.tsx'],
+  },
 ];
