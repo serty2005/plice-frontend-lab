@@ -113,6 +113,15 @@ export const launches: Launch[] = [
     codeEntry: ['cloud-ui-g/src/features/menu/menuForms.ts', 'cloud-ui-g/src/features/menu/api.ts'],
   },
   {
+    id: 'CLOUD-07',
+    workspace: 'cloud',
+    title: 'Inventory documents list',
+    area: 'inventory',
+    preset: { start: '/?route=inventory&restaurant=restaurant-1', role: 'organization_manage', dataset: 'large' },
+    steps: ['Open the inventory documents list.', 'Move through the pages using the navigation controls.'],
+    codeEntry: ['cloud-ui-g/src/features/inventory/documents/InventoryDocumentsWorkspace.tsx', 'cloud-ui-g/src/shared/ui/DataTable.tsx'],
+  },
+  {
     id: 'EDGE-01',
     workspace: 'edge',
     title: 'Info Center under a notification burst',

@@ -12,6 +12,7 @@ There is no expected result and no model answer. You find the problem on the scr
 | CLOUD-04 | Cloud | modifiers | Open Extras with the Large dataset; edit options and try a minimum above a nonzero maximum. |
 | CLOUD-05 | Cloud | menu | Open Nasi Goreng → Menu positions; compare restaurant assignments and the linked catalog item. |
 | CLOUD-06 | Cloud | menu | Open the Demo Restaurant menu entry as a reader, then switch to a manager to change price and availability. |
+| CLOUD-07 | Cloud | inventory | Open the inventory documents list and move through its pages. |
 | EDGE-01 | Edge | info | Sign in as Manager, open Info Center and run the notification workload while acknowledging and removing. |
 | EDGE-02 | Edge | info | Open Info Center as Cashier on the touch terminal and run the 1000 events/min workload. |
 | EDGE-03 | Edge | shift | Open cash close reconciliation as Manager, enter a note and confirm; the close returns 409. Reopen the dialog. |

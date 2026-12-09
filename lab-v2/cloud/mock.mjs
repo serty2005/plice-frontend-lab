@@ -22,7 +22,7 @@ const paths={
 };
 const emptyReads = new Set([
  '/manager/stop-list-updates', '/master-data/inventory/stop-list', '/master-data/pricing/policies',
- '/master-data/pricing/tax-rules', '/inventory/documents/', '/inventory/recalculation-jobs',
+ '/master-data/pricing/tax-rules', '/inventory/recalculation-jobs',
  '/master-data/restaurant-sections', '/master-data/warehouses', '/master-data/recipes/feed',
  '/master-data/suppliers', '/receipt-templates', '/devices/unassigned',
 ]);
@@ -39,7 +39,8 @@ export function createState(settings={}) {
   for(let n=2;n<=100;n++) options.push({...options[0],id:`option-${n}`,name:`Option ${String(n).padStart(3,'0')}`});
  }
  if(dataset==='edge'){collections['/master-data/modifiers/option-prices'][0].price_minor=0; collections['/master-data/menu/items'][0].price=0;}
- return {authenticated:true,sequence:0,collections};
+ const documents=dataset==='large' ? Array.from({length:100},(_,i)=>({id:`document-${String(i+1).padStart(3,'0')}`,restaurant_id:'restaurant-1',warehouse_id:'warehouse-1',type:'PURCHASE',status:'unposted',origin:'cloud',is_system_approval:false,business_date_local:'2026-10-30',occurred_at:now,created_at:now,updated_at:now,current_revision_number:1,external_number:`INV-${String(i+1).padStart(3,'0')}`})) : [];
+ return {authenticated:true,sequence:0,collections,documents};
 }
 const ok=body=>({status:200,body});
 const error=(status,code)=>({status,body:{error:{code,message_key:status===403?'errors.forbidden':status===409?'errors.conflict':'errors.notFound'}}});
@@ -70,6 +71,7 @@ export async function handle({method,path,query=new URLSearchParams(),body={},se
   if(route==='/restaurants')return ok(selected?[selected,...restaurants.filter(x=>x.id!==selected.id)]:restaurants);
   if(route.startsWith('/restaurants/')) {const match=restaurants.find(x=>route===`/restaurants/${x.id}`); if(match)return ok(match);}
   if(route==='/currencies')return ok([currency]);
+  if(route==='/inventory/documents/') { const rows=state.documents.filter(row=>(!query.get('restaurant_id')||row.restaurant_id===query.get('restaurant_id'))&&(!query.get('status')||row.status===query.get('status'))&&(!query.get('type')||row.type===query.get('type'))&&(!query.get('warehouse_id')||row.warehouse_id===query.get('warehouse_id'))); const offset=Number(query.get('offset')||0), limit=Number(query.get('limit')||50); return ok(rows.slice(offset,offset+limit)); }
   if(emptyReads.has(route) || restaurants.some(row=>route==='/restaurants/'+row.id+'/devices')) return ok([]);
   if(route==='/finance/legal-entities' || route==='/finance/expenses') return ok({items:[]});
   if(route==='/reporting/settlements') return ok({sales:[],settlements:[],pending_compensations_count:0});

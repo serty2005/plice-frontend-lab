@@ -141,3 +141,12 @@ test('Edge uses the cashier actor, opens Info Center and reloads after local SSE
   const notifications = page.waitForResponse(response => response.url().endsWith('/api/v1/ui/notifications') && response.ok());
   await notifications;
 });
+
+test('Cloud inventory documents launch renders its first page', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-07' }).getByRole('button', { name: 'Load launch' }).click();
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.locator('tbody tr')).toHaveCount(50);
+});
