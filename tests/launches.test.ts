@@ -29,6 +29,17 @@ describe('launch catalog', () => {
     }
   });
 
+  it('gives every launch a distinct preset', () => {
+    const stable = (preset: Record<string, unknown>) =>
+      JSON.stringify(Object.fromEntries(Object.entries(preset).sort(([a], [b]) => a.localeCompare(b))));
+    for (let i = 0; i < launches.length; i++) {
+      for (let j = i + 1; j < launches.length; j++) {
+        const same = stable(launches[i].preset) === stable(launches[j].preset);
+        expect(same, `${launches[i].id} and ${launches[j].id} share a preset`).toBe(false);
+      }
+    }
+  });
+
   it('carries no acceptance, expected or timer fields', () => {
     for (const launch of launches) {
       const record = launch as Record<string, unknown>;
