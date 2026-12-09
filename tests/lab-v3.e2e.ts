@@ -12,8 +12,8 @@ async function open(page: Page, request: APIRequestContext, area: 'edge' | 'plat
 
 test('scenario links preserve the cash reconciliation setup', async ({ page }) => {
   await page.goto('/?area=edge');
-  await page.getByText('Candidate tasks', { exact: true }).click();
-  await page.locator('article').filter({ hasText: 'EDGE-03' }).getByRole('button', { name: 'Use scenario' }).click();
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'EDGE-03' }).getByRole('button', { name: 'Load launch' }).click();
   const params = new URL(page.url()).searchParams;
   expect(Object.fromEntries(params)).toMatchObject({ exercise: 'EDGE-03', version: 'lab-v0.3.0', role: 'manager',
     start: '/', viewport: 'terminal', dataset: 'standard', scenario: 'conflict', faultPath: '/api/v1/cash-shifts/lab-cash/close' });
