@@ -42,17 +42,22 @@ function buildKitchen() {
   });
 }
 // Стоп-лист — единственный источник правды о недоступности; меню наследует её через menuView.
+// Смесь полного стопа (остаток 0) и ограниченного остатка (>0), чтобы были оба состояния.
 function buildStopList(dataset) {
   const ids = new Set(['lab-item-3']);
   for (let i = 0; i < sizeFor(dataset); i++) if ((i + 1) % 11 === 0) ids.add(`lab-item-${i + 1}`);
-  return [...ids].map((catalog_item_id, i) => ({ id: `lab-stop-${i + 1}`, catalog_item_id, active: true, available_quantity: 0, source: 'manual', reason: '', updated_at: date, sync_state: 'acknowledged', outbox_status: 'sent', outbox_attempts: 0 }));
+  return [...ids].map((catalog_item_id, i) => ({ id: `lab-stop-${i + 1}`, catalog_item_id, active: true, available_quantity: i % 2 === 1 ? 4 : 0, source: 'manual', reason: '', updated_at: date, sync_state: 'acknowledged', outbox_status: 'sent', outbox_attempts: 0 }));
 }
-// Проекция меню поверх актуального стоп-листа: стоп-флаги и остаток берутся только из stopList.
+// Проекция меню поверх актуального стоп-листа: как у корректного сервера остаток >0 оставляет
+// позицию активной и НЕ заблокированной с отображаемым остатком; blocked только при полном стопе.
 function menuView(state) {
   const stopped = new Map(state.stopList.filter(entry => entry.active).map(entry => [entry.catalog_item_id, entry]));
   return state.menu.map(item => {
     const entry = stopped.get(item.catalog_item_id);
-    return { ...item, stop_list_active: !!entry, stop_list_blocked: !!entry, stop_list_available_quantity: entry ? (entry.available_quantity ?? 0) : undefined };
+    if (!entry) return { ...item, stop_list_active: false, stop_list_blocked: false, stop_list_available_quantity: undefined };
+    const quantity = typeof entry.available_quantity === 'number' ? entry.available_quantity : 0;
+    const limited = quantity > 0;
+    return { ...item, stop_list_active: true, stop_list_blocked: !limited, stop_list_available_quantity: quantity };
   });
 }
 // Очередь с актуальным серверным elapsed_seconds, пересчитанным от created_at на момент запроса.

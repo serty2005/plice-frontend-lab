@@ -104,17 +104,24 @@ test('Edge stop list and large waiter menu mocks respond in a session', async ({
   const kitchen = await open(page, request, 'edge', '/', { role: 'manager', dataset: 'large' });
   const catalog = await (await request.get(edgeApi(kitchen, '/catalog/items'))).json();
   expect(catalog.length).toBe(220);
-  const menuItem = (menu: { catalog_item_id: string; stop_list_active?: boolean }[], item: string) =>
-    menu.find(entry => entry.catalog_item_id === item);
+  type MenuRow = { catalog_item_id: string; stop_list_active?: boolean; stop_list_blocked?: boolean; stop_list_available_quantity?: number };
+  const menuItem = (menu: MenuRow[], item: string) => menu.find(entry => entry.catalog_item_id === item);
   const before = await (await request.get(edgeApi(kitchen, '/menu/items'))).json();
   expect(menuItem(before, 'lab-item-5')?.stop_list_active).toBe(false);
+  // Full stop (remainder 0) is blocked; a positive remainder stays available and unblocked with the quantity.
+  expect(menuItem(before, 'lab-item-3')).toMatchObject({ stop_list_active: true, stop_list_blocked: true });
+  expect(menuItem(before, 'lab-item-11')).toMatchObject({ stop_list_active: true, stop_list_blocked: false, stop_list_available_quantity: 4 });
   const stop = await request.post(edgeApi(kitchen, '/kitchen/stop-list-updates'), { data: { catalog_item_id: 'lab-item-5', active: true, reason: 'test', available_quantity: 0 } });
   expect(stop.ok()).toBe(true);
   const stopList = await (await request.get(edgeApi(kitchen, '/kitchen/stop-list'))).json();
   expect(stopList.some((entry: { catalog_item_id: string; active: boolean }) => entry.catalog_item_id === 'lab-item-5' && entry.active)).toBe(true);
   // Single source of truth: the stop-list change is reflected in the menu read with no separate write.
   const after = await (await request.get(edgeApi(kitchen, '/menu/items'))).json();
-  expect(menuItem(after, 'lab-item-5')?.stop_list_active).toBe(true);
+  expect(menuItem(after, 'lab-item-5')).toMatchObject({ stop_list_active: true, stop_list_blocked: true });
+  // A limited-stock update keeps the item unblocked and carries the remainder through to the menu.
+  await request.post(edgeApi(kitchen, '/kitchen/stop-list-updates'), { data: { catalog_item_id: 'lab-item-5', active: true, available_quantity: 6 } });
+  const limited = await (await request.get(edgeApi(kitchen, '/menu/items'))).json();
+  expect(menuItem(limited, 'lab-item-5')).toMatchObject({ stop_list_active: true, stop_list_blocked: false, stop_list_available_quantity: 6 });
   const waiter = await open(page, request, 'edge', '/mobile/waiter', { role: 'manager', dataset: 'large' });
   const menu = await (await request.get(edgeApi(waiter, '/menu/items'))).json();
   expect(menu.length).toBe(220);
