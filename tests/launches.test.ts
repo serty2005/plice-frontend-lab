@@ -40,6 +40,15 @@ describe('launch catalog', () => {
     }
   });
 
+  it('adds the Edge POS and KDS launches', () => {
+    const edge = new Map(launches.filter(launch => launch.workspace === 'edge').map(launch => [launch.id, launch]));
+    for (const id of ['EDGE-07', 'EDGE-08', 'EDGE-09', 'EDGE-10']) expect(edge.has(id)).toBe(true);
+    expect(edge.get('EDGE-07')?.area).toBe('kitchen');
+    expect(edge.get('EDGE-08')?.area).toBe('kitchen');
+    expect(edge.get('EDGE-09')?.area).toBe('shift');
+    expect(edge.get('EDGE-10')?.preset.start).toBe('/mobile/waiter');
+  });
+
   it('carries no acceptance, expected or timer fields', () => {
     for (const launch of launches) {
       const record = launch as Record<string, unknown>;
