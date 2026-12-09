@@ -1,4 +1,5 @@
 // Local synthetic fixtures only. Do not mount this handler in production.
+import {dashboardReport} from './dashboard.mjs';
 const prefix='/api/v1', now='2026-10-30T12:00:00Z';
 const base={status:'published',cloud_version:1,created_at:now,updated_at:now};
 const restaurant={...base,status:'active',id:'restaurant-1',name:'Demo Restaurant',timezone:'Asia/Makassar',currency:'IDR',legal_entity_ids:[],legal_entities_revision:1,business_day_mode:'standard',business_day_boundary_local_time:'05:00'};
@@ -51,6 +52,7 @@ export function createState(settings={}) {
  collections['/master-data/floor/floor-plans']=[];
  collections['/master-data/restaurant-sections']=[];
  collections['/master-data/floor/tables']=[];
+ if(dataset==='owner-dashboard') collections['/master-data/sales-points']=restaurants.map((restaurant,i)=>({id:`point-${i+1}`,restaurant_id:restaurant.id,name:`Counter ${i+1}`,analytics_tag:`counter-${i+1}`,default_table_id:'',is_active:true,version:1,created_at:now,updated_at:now}));
  if(dataset==='floor-plan') {
   for(let n=1;n<=6;n++) {
    const plan=`floor-${n}`, section=`section-${n}`;
@@ -94,6 +96,7 @@ export async function handle({method,path,query=new URLSearchParams(),body={},se
  if(route==='/auth/me'&&method==='GET') return state.authenticated?ok(identity):error(401,'UNAUTHORIZED');
  if(!state.authenticated) return error(401,'UNAUTHORIZED');
  if(method==='GET') {
+  if(settings.dataset==='owner-dashboard') { const report=dashboardReport(route,query); if(report!==undefined)return ok(report); }
   if(route==='/license/capabilities')return ok({scope:{tenant_id:'demo',server_id:'local'},generation:'demo',server_now:now,valid_until:'2099-01-01T00:00:00Z',allowed});
   if(route==='/license/entitlements')return ok({tenant_id:'demo',server_id:'local',version:1,status:'active',entitlements:Object.fromEntries(allowed.map(key=>[key,true])),issued_at:now,expires_at:'2099-01-01T00:00:00Z'});
   if(route==='/restaurants')return ok(selected?[selected,...restaurants.filter(x=>x.id!==selected.id)]:restaurants);

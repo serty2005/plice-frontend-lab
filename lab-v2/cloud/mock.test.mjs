@@ -50,3 +50,18 @@ test('floor plans provide unplaced tables and atomically save layouts',async()=>
  assert.equal((await save([first,second])).status,409); assert.equal((await get('/master-data/floor/tables')).body.find(t=>t.id===second.id).layout,null);
  assert.equal(createState(settings).collections['/master-data/floor/tables'][0].layout,null);
 });
+
+test('dashboard analytics honor scope and agree on sales totals',async()=>{
+ const settings={dataset:'owner-dashboard',role:'organization_manage'},state=createState(settings);
+ const get=(path,params={})=>handle({state,method:'GET',path:'/api/v1/reporting/'+path,settings,query:new URLSearchParams({restaurant_id:'restaurant-1',business_date_from:'2026-10-28',business_date_to:'2026-10-30',...params})});
+ const overview=(await get('sales-overview')).body, categories=(await get('sales-breakdown/categories')).body, items=(await get('sales-breakdown/items')).body, hours=(await get('sales-hourly')).body, settlements=(await get('settlements')).body;
+ const total=Number(overview.totals[0].gross_minor);
+ assert.ok(total>0); assert.equal(categories.reduce((s,x)=>s+x.revenue_minor,0),total); assert.equal(items.reduce((s,x)=>s+x.revenue_minor,0),total); assert.equal(hours.reduce((s,x)=>s+x.total_revenue_minor,0),total); assert.equal(settlements.sales[0].gross_minor,total); assert.equal(settlements.settlements.reduce((s,x)=>s+x.net_minor,0),total); assert.equal(overview.daily.reduce((s,x)=>s+Number(x.gross_minor),0),total);
+ assert.deepEqual((await get('sales-overview',{sales_point_id:'other'})).body.totals,[]); assert.deepEqual((await get('sales-overview',{currency_code:'USD'})).body.totals,[]);
+ assert.ok((await get('cash-session-summary')).body.length); assert.ok((await get('provider-commissions')).body.length);
+ assert.notEqual(Number((await get('sales-overview',{restaurant_id:'restaurant-2'})).body.totals[0].gross_minor),total);
+ assert.ok(Number((await get('sales-overview',{business_date_from:'2026-10-29'})).body.totals[0].gross_minor)<total);
+ for(const path of ['sales-breakdown/categories','sales-breakdown/items','sales-hourly','cash-session-summary','provider-commissions']) assert.deepEqual((await get(path,{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body,[]);
+ assert.deepEqual((await get('sales-overview',{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body.totals,[]);
+ assert.deepEqual((await get('settlements',{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body.sales,[]);
+});

@@ -171,3 +171,15 @@ test('Cloud floor plan launch opens the editor', async ({ page }) => {
   await expect(frame.getByRole('button', { name: /Hall 1/ })).toBeVisible();
   await expect(frame.getByRole('button', { name: /Table 1-1/ })).toBeVisible();
 });
+
+test('Cloud owner dashboard launch renders sales and settlements', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-10' }).getByRole('button', { name: 'Load launch' }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'CLOUD-10', dataset: 'owner-dashboard' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.locator('#overview-date-from')).toHaveValue('2026-10-28');
+  await expect(frame.getByText('Food', { exact: true }).first()).toBeVisible();
+  await expect(frame.getByText(/restaurant.*cash/i).first()).toBeVisible();
+});

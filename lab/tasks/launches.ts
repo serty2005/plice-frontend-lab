@@ -144,6 +144,15 @@ export const launches: Launch[] = [
     codeEntry: ['cloud-ui-g/src/features/floor/FloorPage.tsx', 'cloud-ui-g/src/features/topology/api.ts'],
   },
   {
+    id: 'CLOUD-10',
+    workspace: 'cloud',
+    title: 'Owner dashboard',
+    area: 'dashboard',
+    preset: { start: '/?route=dashboard&restaurant=restaurant-1&dateFrom=2026-10-28&dateTo=2026-10-30', role: 'organization_manage', dataset: 'owner-dashboard', viewport: 'terminal' },
+    steps: ['Open the dashboard and review its blocks.', 'Change the period and select another restaurant.', 'Narrow the window and continue browsing.'],
+    codeEntry: ['cloud-ui-g/src/features/dashboard/DashboardPage.tsx', 'cloud-ui-g/src/features/dashboard/SalesAnalyticsBlocks.tsx'],
+  },
+  {
     id: 'EDGE-01',
     workspace: 'edge',
     title: 'Info Center under a notification burst',
