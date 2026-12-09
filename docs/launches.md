@@ -13,13 +13,13 @@ There is no expected result and no model answer. You find the problem on the scr
 | CLOUD-05 | Cloud | menu | Open Nasi Goreng → Menu positions; compare restaurant assignments and the linked catalog item. |
 | CLOUD-06 | Cloud | menu | Edit the Demo Restaurant menu entry; change price and availability and compare manager and reader access. |
 | EDGE-01 | Edge | info | Sign in as Manager, open Info Center and run the notification workload while acknowledging and removing. |
-| EDGE-02 | Edge | info | Run the Info Center workload at 600 and 1000 events/min over the same period. |
+| EDGE-02 | Edge | info | Open Info Center as Cashier on the touch terminal and run the 1000 events/min workload. |
 | EDGE-03 | Edge | shift | Open cash close reconciliation as Manager, enter a note and confirm; the close returns 409. Reopen the dialog. |
 | EDGE-04 | Edge | shift | Focus the cash amount field at Phone and Touch sizes and resize with a value entered. |
 | EDGE-05 | Edge | tables | Switch halls as Cashier and select tables with the keyboard; compare free and occupied tiles. |
 | EDGE-06 | Edge | tables | Use the Stress fixture at Touch size and select tables repeatedly on 500 tables. |
 | PLATFORM-01 | Platform | organizations | Open the Organizations registry and find `Example restaurant` by name with the keyboard. |
-| PLATFORM-02 | Platform | monitoring | Open Monitoring with Partial coverage and inspect a synthetic incident. |
+| PLATFORM-02 | Platform | monitoring | Open Monitoring, select a synthetic incident and read its organization, deployment and severity. |
 | PLATFORM-03 | Platform | monitoring | Open Monitoring with the Stress dataset; refresh and page while keeping the previous-page workflow. |
 
 For a repeatable baseline runner, start `npm run build && npm run preview` in another terminal, then run `npm run measure`. Set `LAB_PORT` to the same value in both terminals if you use a custom port. Record the browser, viewport, dataset, rate and run duration with any comparison.
