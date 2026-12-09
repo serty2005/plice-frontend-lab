@@ -135,6 +135,15 @@ export const launches: Launch[] = [
     codeEntry: ['cloud-ui-g/src/features/catalog/CatalogPage.tsx', 'cloud-ui-g/src/features/catalog/api.ts'],
   },
   {
+    id: 'CLOUD-09',
+    workspace: 'cloud',
+    title: 'Restaurant floor plan editor',
+    area: 'restaurants',
+    preset: { start: '/?route=restaurants&section=floor&restaurant=restaurant-1', role: 'organization_manage', dataset: 'floor-plan', viewport: 'tablet' },
+    steps: ['Choose a floor plan.', 'Place a table, rotate it and save the layout.'],
+    codeEntry: ['cloud-ui-g/src/features/floor/FloorPage.tsx', 'cloud-ui-g/src/features/topology/api.ts'],
+  },
+  {
     id: 'EDGE-01',
     workspace: 'edge',
     title: 'Info Center under a notification burst',

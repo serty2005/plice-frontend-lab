@@ -23,7 +23,7 @@ const paths={
 const emptyReads = new Set([
  '/manager/stop-list-updates', '/master-data/inventory/stop-list', '/master-data/pricing/policies',
  '/master-data/pricing/tax-rules', '/inventory/recalculation-jobs',
- '/master-data/restaurant-sections', '/master-data/warehouses', '/master-data/recipes/feed',
+ '/master-data/warehouses', '/master-data/recipes/feed',
  '/master-data/suppliers', '/receipt-templates', '/devices/unassigned',
 ]);
 export function createState(settings={}) {
@@ -48,6 +48,17 @@ export function createState(settings={}) {
   for(let n=2;n<=100;n++) options.push({...options[0],id:`option-${n}`,name:`Option ${String(n).padStart(3,'0')}`});
  }
  if(dataset==='edge'){collections['/master-data/modifiers/option-prices'][0].price_minor=0; collections['/master-data/menu/items'][0].price=0;}
+ collections['/master-data/floor/floor-plans']=[];
+ collections['/master-data/restaurant-sections']=[];
+ collections['/master-data/floor/tables']=[];
+ if(dataset==='floor-plan') {
+  for(let n=1;n<=6;n++) {
+   const plan=`floor-${n}`, section=`section-${n}`;
+   collections['/master-data/floor/floor-plans'].push({...base,id:plan,restaurant_id:'restaurant-1',name:`Hall ${n}`,section_ids:[section]});
+   collections['/master-data/restaurant-sections'].push({id:section,restaurant_id:'restaurant-1',name:`Section ${n}`,mode:'hall_section',floor_plan_id:plan,is_default:n===1,is_active:true,version:1,created_at:now,updated_at:now});
+   for(let i=1;i<=3;i++) collections['/master-data/floor/tables'].push({...base,id:`table-${n}-${i}`,restaurant_id:'restaurant-1',floor_plan_id:plan,section_id:section,name:`Table ${n}-${i}`,seats:4,layout:null});
+  }
+ }
  const documents=dataset==='large' ? Array.from({length:100},(_,i)=>({id:`document-${String(i+1).padStart(3,'0')}`,restaurant_id:'restaurant-1',warehouse_id:'warehouse-1',type:'PURCHASE',status:'unposted',origin:'cloud',is_system_approval:false,business_date_local:'2026-10-30',occurred_at:now,created_at:now,updated_at:now,current_revision_number:1,external_number:`INV-${String(i+1).padStart(3,'0')}`})) : [];
  return {authenticated:true,sequence:0,collections,documents};
 }
@@ -63,6 +74,14 @@ function putVersioned(state,route,body) {
  if(!row){row={id:`lab-${++state.sequence}`, [key]:id,restaurant_id:restaurantId,version:0,created_at:now}; list.push(row);}
  Object.assign(row,assignment?{active:body.active}:{price_minor:body.price_minor,currency:'IDR'}, {version:row.version+1,updated_at:now});
  return ok({...row});
+}
+function validLayout(value) {
+ const parts=['x_percent','y_percent','width_percent','height_percent'].map(key=>value[key]);
+ if(parts.some(part=>typeof part!=='string'||!/^\d{1,3}(\.\d{1,2})?$/.test(part)))return false;
+ const [x,y,w,h]=parts.map(Number), angle=value.rotation_degrees;
+ if(!['rectangle','circle'].includes(value.shape)||w<=0||h<=0||!Number.isInteger(angle)||angle<0||angle>359||(value.shape==='circle'&&w!==h))return false;
+ const radians=angle*Math.PI/180, bw=value.shape==='circle'?w:Math.abs(w*Math.cos(radians))+Math.abs(h*Math.sin(radians)), bh=value.shape==='circle'?h:Math.abs(w*Math.sin(radians))+Math.abs(h*Math.cos(radians));
+ return x+w/2-bw/2>=-1e-8&&y+h/2-bh/2>=-1e-8&&x+w/2+bw/2<=100+1e-8&&y+h/2+bh/2<=100+1e-8;
 }
 export async function handle({method,path,query=new URLSearchParams(),body={},settings={},state}) {
  if(!path.startsWith(prefix+'/')) return undefined;
@@ -94,6 +113,16 @@ export async function handle({method,path,query=new URLSearchParams(),body={},se
   if(settings.scenario==='empty' && /^\/master-data\/(?:catalog|menu|modifiers)\//.test(route) && Object.hasOwn(state.collections,route)) return ok([]);
   if(Object.hasOwn(state.collections,route)) return ok(structuredClone(state.collections[route].filter(row=>(!query.get('restaurant_id')||!row.restaurant_id||row.restaurant_id===query.get('restaurant_id'))&&(!query.get('catalog_item_id')||row.catalog_item_id===query.get('catalog_item_id')))));
   return undefined;
+ }
+ if(method==='PATCH' && route==='/master-data/floor/tables/layouts') {
+  if(!manage)return error(403,'FORBIDDEN');
+  if(!Array.isArray(body.tables)||body.tables.length===0||new Set(body.tables.map(row=>row.id)).size!==body.tables.length)return error(400,'INVALID_ARGUMENT');
+  const list=state.collections['/master-data/floor/tables'];
+  const changes=body.tables.map(change=>({change,row:list.find(row=>row.id===change.id&&row.restaurant_id===body.restaurant_id&&row.status!=='archived')}));
+  if(changes.some(({change,row})=>!row||row.cloud_version!==change.expected_version))return error(409,'FLOOR_LAYOUT_CONFLICT');
+  const fields=['x_percent','y_percent','width_percent','height_percent','shape','rotation_degrees'];
+  if(changes.some(({change})=>!validLayout(change)))return error(400,'INVALID_ARGUMENT');
+  return ok(changes.map(({change,row})=>{row.layout=Object.fromEntries(fields.map(key=>[key,change[key]]));row.cloud_version++;row.updated_at=now;return structuredClone(row);}));
  }
  if(method==='POST' && /^\/numerators\/[^/]+\/next$/.test(route)) { if(!manage)return error(403,'FORBIDDEN'); return ok({code:`LAB-${++state.sequence}`}); }
  const collection=Object.keys(state.collections).sort((a,b)=>b.length-a.length).find(key=>route===key||route.startsWith(key+'/'));

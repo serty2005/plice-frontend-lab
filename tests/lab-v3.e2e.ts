@@ -160,3 +160,14 @@ test('Cloud catalog browse launch opens the large catalog', async ({ page }) => 
   const frame = page.frameLocator('iframe[title="Cloud UI"]');
   await expect(frame.getByRole('row', { name: /Nasi Goreng/ })).toBeVisible();
 });
+
+test('Cloud floor plan launch opens the editor', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-09' }).getByRole('button', { name: 'Load launch' }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'CLOUD-09', dataset: 'floor-plan', viewport: 'tablet' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.getByRole('button', { name: /Hall 1/ })).toBeVisible();
+  await expect(frame.getByRole('button', { name: /Table 1-1/ })).toBeVisible();
+});

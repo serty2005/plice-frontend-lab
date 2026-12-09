@@ -33,3 +33,20 @@ test('catalog-xl has linked folders and supports editing catalog and menu items'
  assert.equal(price.body.price,55000); assert.equal((await get('/master-data/menu/items')).body[0].price,55000);
  assert.equal(createState(config).collections['/master-data/menu/items'][0].price,45000);
 });
+
+test('floor plans provide unplaced tables and atomically save layouts',async()=>{
+ const settings={dataset:'floor-plan',role:'organization_manage'},state=createState(settings);
+ const get=path=>handle({state,method:'GET',path:'/api/v1'+path,query:new URLSearchParams({restaurant_id:'restaurant-1'}),settings});
+ const plans=(await get('/master-data/floor/floor-plans')).body, sections=(await get('/master-data/restaurant-sections')).body, tables=(await get('/master-data/floor/tables')).body;
+ assert.equal(plans.length,6); assert.ok(plans.every(plan=>plan.section_ids.every(id=>sections.some(section=>section.id===id&&section.floor_plan_id===plan.id))));
+ const unplaced=tables.filter(table=>table.floor_plan_id===plans[0].id&&table.layout===null); assert.ok(unplaced.length>=2);
+ const layout={x_percent:'20',y_percent:'20',width_percent:'15',height_percent:'10',shape:'rectangle',rotation_degrees:90};
+ const save=changes=>handle({state,method:'PATCH',path:'/api/v1/master-data/floor/tables/layouts',body:{restaurant_id:'restaurant-1',tables:changes},settings});
+ const first={id:unplaced[0].id,...layout,expected_version:unplaced[0].cloud_version};
+ assert.equal((await save([{...first,rotation_degrees:400}])).status,400);
+ const changed=await save([first]); assert.deepEqual(changed.body[0].layout,layout); assert.equal(changed.body[0].cloud_version,2);
+ assert.deepEqual((await get('/master-data/floor/tables')).body.find(t=>t.id===first.id).layout,layout);
+ const second={id:unplaced[1].id,...layout,expected_version:unplaced[1].cloud_version};
+ assert.equal((await save([first,second])).status,409); assert.equal((await get('/master-data/floor/tables')).body.find(t=>t.id===second.id).layout,null);
+ assert.equal(createState(settings).collections['/master-data/floor/tables'][0].layout,null);
+});
