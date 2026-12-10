@@ -25,6 +25,10 @@ export const datasets = {
   'catalog-xl': 'Catalog XL',
   'floor-plan': 'Floor plans',
   'owner-dashboard': 'Owner dashboard',
+  'platform-xl': 'Platform XL',
+  'platform-operations': 'Platform operations',
+  'platform-deployment': 'Platform deployment detail',
+  'platform-licenses': 'Platform license requests queue',
   edge: 'Edge cases',
   partial: 'Partial coverage',
 } as const;

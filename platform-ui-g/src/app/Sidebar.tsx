@@ -26,11 +26,14 @@ const iconProps = {
 const homeIcon = <svg {...iconProps}><path d="M4 10.5 12 4l8 6.5V20a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg>;
 const serversIcon = <svg {...iconProps}><rect x="3" y="4" width="18" height="7" rx="2" /><rect x="3" y="13" width="18" height="7" rx="2" /><path d="M7 7.5h.01M7 16.5h.01" /></svg>;
 const organizationsIcon = <svg {...iconProps}><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M8 7h8M8 11h8M8 15h8" /></svg>;
+const licenseIcon = <svg {...iconProps}><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /><path d="m9 12 2 2 4-4" /></svg>;
 
 export const NAV_ITEMS: NavItem[] = [
   { path: '/platform-overview', labelKey: 'platformOverview.title', mode: 'platform', icon: homeIcon },
   { path: '/organizations', labelKey: 'nav.organizations', mode: 'platform', icon: organizationsIcon },
+  { path: '/platform-operations', labelKey: 'operationsFeed.title', mode: 'platform', icon: serversIcon },
   { path: '/platform-monitoring', labelKey: 'monitoring.title', mode: 'platform', icon: serversIcon },
+  { path: '/license-requests', labelKey: 'nav.licenses', mode: 'platform', icon: licenseIcon },
 ];
 
 function isActive(itemPath: string, activePath: string): boolean {

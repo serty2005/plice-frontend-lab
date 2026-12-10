@@ -45,6 +45,69 @@ test('Platform Monitoring pages, reports a load error, and recovers on refresh',
 });
 
 const edgeApi = (id: string, path: string) => `http://${id}.localhost:${port + 2}/api/v1${path}`;
+const platformApi = (id: string, path: string) => `http://${id}.localhost:${port + 3}${path}`;
+
+test('Platform operations feed renders and dispatch is idempotent for one intent', async ({ page, request }) => {
+  const id = await open(page, request, 'platform', '/platform-operations', { role: 'admin', dataset: 'platform-operations' });
+  const frameRows = page.locator('.operations-event-table tbody tr');
+  await expect(frameRows).toHaveCount(25);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(frameRows).toHaveCount(23);
+
+  const catalog = await (await request.get(platformApi(id, '/platform/operations/v1/workflows'))).json();
+  expect(catalog.workflows.length).toBe(8);
+  expect(catalog.dispatch_enabled).toBe(true);
+  const dispatch = (key: string) => request.post(platformApi(id, `/platform/operations/v1/workflows/${catalog.workflows[0]}/runs`), {
+    data: { idempotency_key: key, scope: 'platform', expected_revision: catalog.definition_sha },
+  });
+  const first = await dispatch('019a70cc-0000-7000-8000-0000000000aa');
+  expect(first.status()).toBe(202);
+  const firstReceipt = await first.json();
+  expect(firstReceipt.dispatch_state).toBe('acknowledged');
+  const repeat = await dispatch('019a70cc-0000-7000-8000-0000000000aa');
+  expect(repeat.status()).toBe(200);
+  expect((await repeat.json()).operation_id).toBe(firstReceipt.operation_id);
+  const stored = await (await request.get(platformApi(id, `/platform/operations/v1/workflow-runs/${firstReceipt.operation_id}`))).json();
+  expect(stored.operation_id).toBe(firstReceipt.operation_id);
+});
+
+test('Platform deployment card renders overview, devices and operations tabs', async ({ page, request }) => {
+  const org = '019a7006-0000-7000-8000-000000000001', dep = '019a7106-0000-7000-8000-000000000001';
+  await open(page, request, 'platform', `/organizations/${org}/deployments/${dep}`, { role: 'admin', dataset: 'platform-deployment' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Harbor Line Flagship' })).toBeVisible();
+
+  await page.locator('#server-tab-devices').click();
+  const nodeRows = page.locator('#server-panel-devices .data-table tbody tr');
+  await expect(nodeRows).toHaveCount(24);
+
+  await page.locator('#server-tab-operations').click();
+  const operationRows = page.locator('#server-panel-operations .operations-table tbody tr');
+  await expect(operationRows.first()).toBeVisible();
+  const total = await operationRows.count();
+  expect(total).toBeGreaterThanOrEqual(24);
+  await page.locator('#server-panel-operations .filter-chip').last().click();
+  expect(await operationRows.count()).toBeLessThan(total);
+});
+
+test('Platform license queue decides a request and moves it to history', async ({ page, request }) => {
+  await open(page, request, 'platform', '/license-requests', { role: 'admin', dataset: 'platform-licenses' });
+  const pendingRows = page.locator('#license-queue-panel-pending tbody tr');
+  await expect(pendingRows.first()).toBeVisible();
+  const before = await pendingRows.count();
+  expect(before).toBeGreaterThan(0);
+
+  await pendingRows.first().getByRole('button', { name: /review/i }).click();
+  const review = page.locator('.license-request-review');
+  await expect(review).toBeVisible();
+  await review.locator('textarea').fill('Reviewed during the lab exercise');
+  const decided = page.waitForResponse((response) => response.url().includes('/decision') && response.request().method() === 'POST');
+  await review.getByRole('button').first().click();
+  const response = await decided;
+  expect(response.status()).toBe(200);
+  await expect(page.locator('#license-queue-panel-history tbody tr').first()).toBeVisible();
+  await page.locator('#license-queue-tab-pending').click();
+  await expect(pendingRows).toHaveCount(before - 1);
+});
 
 test('Edge POS and KDS launches load with their presets', async ({ page }) => {
   await page.goto('/?area=edge');
@@ -194,4 +257,17 @@ test('Cloud owner dashboard launch renders sales and settlements', async ({ page
   await expect(frame.locator('#overview-date-from')).toHaveValue('2026-10-28');
   await expect(frame.getByText('Food', { exact: true }).first()).toBeVisible();
   await expect(frame.getByText(/restaurant.*cash/i).first()).toBeVisible();
+});
+
+test('Platform registry launch opens the large dataset and monitoring', async ({ page }) => {
+  await page.goto('/?area=platform');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'PLATFORM-04' }).getByRole('button', { name: 'Load launch', exact: true }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'PLATFORM-04', dataset: 'platform-xl', role: 'admin' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Platform UI"]');
+  await expect(frame.locator('tbody tr')).toHaveCount(25);
+  await frame.getByRole('link', { name: 'Monitoring', exact: true }).first().click();
+  await expect(frame.getByRole('heading', { name: 'Monitoring', exact: true })).toBeVisible();
+  await expect(frame.locator('tbody tr')).toHaveCount(25);
 });

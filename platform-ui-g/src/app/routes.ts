@@ -5,8 +5,11 @@ export interface RouteDefinition {
 
 export const routes: RouteDefinition[] = [
   { path: '/platform-overview', titleKey: 'platformOverview.title' },
+  { path: '/platform-operations', titleKey: 'operationsFeed.title' },
   { path: '/platform-monitoring', titleKey: 'monitoring.title' },
   { path: '/organizations', titleKey: 'nav.organizations' },
+  { path: '/organizations/:organizationID/deployments/:id', titleKey: 'nav.deploymentDetail' },
+  { path: '/license-requests', titleKey: 'nav.licenses' },
 ];
 
 export interface MatchedRoute {
