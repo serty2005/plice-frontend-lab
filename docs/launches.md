@@ -18,6 +18,10 @@ There is no expected result and no model answer. You find the problem on the scr
 | EDGE-04 | Edge | shift | Focus the cash amount field at Phone and Touch sizes and resize with a value entered. |
 | EDGE-05 | Edge | tables | Switch halls as Cashier and select tables with the keyboard; compare free and occupied tiles. |
 | EDGE-06 | Edge | tables | Use the Stress fixture at Touch size and select tables repeatedly on 500 tables. |
+| EDGE-07 | Edge | kitchen | Open the role-layout kitchen queue (Kitchen role) while events arrive; compare the timers, then relaunch as Manager to see the classic Kitchen mode board. |
+| EDGE-08 | Edge | kitchen | Open Kitchen management → Stop list on the large catalog; pick an item, stop it and return it to sale. |
+| EDGE-09 | Edge | shift | Start the cash close as Manager, enter a counted amount that differs from expected, then confirm. |
+| EDGE-10 | Edge | waiter | Open the waiter space, create an order, scroll and search the large menu, and tap a stop-listed item. |
 | PLATFORM-01 | Platform | organizations | Open the Organizations registry and find `Example restaurant` by name with the keyboard. |
 | PLATFORM-02 | Platform | monitoring | Open Monitoring, select a synthetic incident and read its organization, deployment and severity. |
 | PLATFORM-03 | Platform | monitoring | Open Monitoring with the Stress dataset; refresh and page while keeping the previous-page workflow. |

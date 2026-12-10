@@ -44,3 +44,28 @@ await new Promise(resolve=>setTimeout(resolve,350));
 assert.ok(liveFrames.some(frame=>frame.includes('pos.snapshot.invalidate')));
 liveRequest.emit('close');
 console.log('Roles, IDR, 500 scoped tables and live SSE rate passed');
+
+// Проекция меню из стоп-листа: полный стоп (blocked) против ограниченного остатка (available, не blocked).
+const menu = (await call('GET', '/menu/items')).body;
+const fullStop = menu.find(item => item.catalog_item_id === 'lab-item-3');
+assert.equal(fullStop.stop_list_active, true); assert.equal(fullStop.stop_list_blocked, true); assert.equal(fullStop.stop_list_available_quantity, 0);
+const limited = menu.find(item => item.catalog_item_id === 'lab-item-11');
+assert.equal(limited.stop_list_active, true); assert.equal(limited.stop_list_blocked, false); assert.equal(limited.stop_list_available_quantity, 4);
+assert.equal(menu.find(item => item.catalog_item_id === 'lab-item-1').stop_list_active, false);
+// Обновление стоп-листа — единый источник правды для меню.
+await call('POST', '/kitchen/stop-list-updates', { catalog_item_id: 'lab-item-1', active: true, available_quantity: 7 });
+const afterLimited = (await call('GET', '/menu/items')).body.find(item => item.catalog_item_id === 'lab-item-1');
+assert.equal(afterLimited.stop_list_blocked, false); assert.equal(afterLimited.stop_list_available_quantity, 7);
+await call('POST', '/kitchen/stop-list-updates', { catalog_item_id: 'lab-item-1', active: true, available_quantity: 0 });
+assert.equal((await call('GET', '/menu/items')).body.find(item => item.catalog_item_id === 'lab-item-1').stop_list_blocked, true);
+// elapsed_seconds — живое серверное время, растёт между запросами.
+const first = (await call('GET', '/kitchen/order-queue')).body.orders.find(order => order.order_id === 'lab-korder-1').elapsed_seconds;
+await new Promise(resolve => setTimeout(resolve, 1100));
+const second = (await call('GET', '/kitchen/order-queue')).body.orders.find(order => order.order_id === 'lab-korder-1').elapsed_seconds;
+assert.ok(second > first);
+// Кухонная роль без платёжных прав — признак раскладки KDS v3.
+const kitchen = await handle({ method: 'POST', path: '/api/v1/auth/pin-login', body: {}, settings: { role: 'kitchen' }, state });
+assert.ok(!kitchen.body.actor.permissions.includes('pos.payment.cash'));
+assert.ok(kitchen.body.actor.permissions.includes('pos.kitchen.view'));
+assert.equal((await handle({ method: 'GET', path: '/api/v1/ui/settings', query: new URLSearchParams(), settings: { role: 'kitchen' }, state })).body.role_layouts_enabled, true);
+console.log('Menu stop-list projection, live elapsed and kitchen role passed');

@@ -44,6 +44,90 @@ test('Platform Monitoring pages, reports a load error, and recovers on refresh',
   await expect(rows).toHaveCount(25);
 });
 
+const edgeApi = (id: string, path: string) => `http://${id}.localhost:${port + 2}/api/v1${path}`;
+
+test('Edge POS and KDS launches load with their presets', async ({ page }) => {
+  await page.goto('/?area=edge');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  const expected: Record<string, Record<string, string>> = {
+    'EDGE-07': { exercise: 'EDGE-07', role: 'kitchen', start: '/', viewport: 'touch', events: '120' },
+    'EDGE-08': { exercise: 'EDGE-08', role: 'manager', start: '/', viewport: 'touch', dataset: 'large' },
+    'EDGE-09': { exercise: 'EDGE-09', role: 'manager', start: '/', viewport: 'terminal' },
+    'EDGE-10': { exercise: 'EDGE-10', role: 'manager', start: '/mobile/waiter', viewport: 'touch', dataset: 'large' },
+  };
+  for (const [id, match] of Object.entries(expected)) {
+    await page.locator('article').filter({ hasText: id }).getByRole('button', { name: 'Load launch' }).click();
+    expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject(match);
+  }
+});
+
+async function signIn(page: Page) {
+  for (let i = 0; i < 4; i++) await page.locator('[data-skbtn="1"]').first().click();
+}
+
+test('Edge kitchen queue renders the role-layout v3 board for the Kitchen role', async ({ page, request }) => {
+  const id = await open(page, request, 'edge', '/', { role: 'kitchen', viewport: 'touch', events: 0 });
+  // The Kitchen role carries no payment permission, so resolveRoleLayoutKind returns 'kitchen'
+  // and the app mounts KitchenLayoutOrders (v3) rather than the classic mode board.
+  expect((await (await request.get(edgeApi(id, '/ui/settings'))).json()).role_layouts_enabled).toBe(true);
+  await signIn(page);
+  // Station routing-key chips and the queue/ready counters are specific to the v3 layout.
+  for (const station of ['hot-line', 'cold-line', 'bar']) {
+    await expect(page.getByRole('button', { name: station, exact: true })).toBeVisible();
+  }
+  await expect(page.getByRole('button', { name: 'Accept' }).first()).toBeVisible();
+  // The mock reports live server time: elapsed_seconds grows between two reads of the same queue.
+  const first = (await (await request.get(edgeApi(id, '/kitchen/order-queue'))).json()).orders;
+  expect(first.length).toBeGreaterThan(1);
+  const stations = new Set(first.flatMap((order: { tickets: { station_routing_key: string }[] }) => order.tickets.map(ticket => ticket.station_routing_key)));
+  expect(stations.size).toBeGreaterThanOrEqual(2);
+  await page.waitForTimeout(1200);
+  const second = (await (await request.get(edgeApi(id, '/kitchen/order-queue'))).json()).orders;
+  const before = first.find((o: { order_id: string }) => o.order_id === 'lab-korder-1').elapsed_seconds;
+  const after = second.find((o: { order_id: string }) => o.order_id === 'lab-korder-1').elapsed_seconds;
+  expect(after).toBeGreaterThan(before);
+});
+
+test('Edge Manager reaches the same queue through the classic Kitchen mode board', async ({ page, request }) => {
+  const id = await open(page, request, 'edge', '/', { role: 'manager', viewport: 'touch', events: 0 });
+  // A payment-bearing role keeps the legacy shell even with the flag on, so the queue is reached
+  // through the KDS mode toggle (the classic KitchenOrdersTab), not the v3 layout.
+  expect((await (await request.get(edgeApi(id, '/ui/settings'))).json()).role_layouts_enabled).toBe(false);
+  await signIn(page);
+  await page.getByRole('button', { name: 'Open terminal menu' }).click();
+  await page.getByRole('button', { name: /KDS terminal/i }).first().click();
+  await expect(page.getByText('Kitchen mode', { exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Accept' }).first()).toBeVisible();
+});
+
+test('Edge stop list and large waiter menu mocks respond in a session', async ({ page, request }) => {
+  const kitchen = await open(page, request, 'edge', '/', { role: 'manager', dataset: 'large' });
+  const catalog = await (await request.get(edgeApi(kitchen, '/catalog/items'))).json();
+  expect(catalog.length).toBe(220);
+  type MenuRow = { catalog_item_id: string; stop_list_active?: boolean; stop_list_blocked?: boolean; stop_list_available_quantity?: number };
+  const menuItem = (menu: MenuRow[], item: string) => menu.find(entry => entry.catalog_item_id === item);
+  const before = await (await request.get(edgeApi(kitchen, '/menu/items'))).json();
+  expect(menuItem(before, 'lab-item-5')?.stop_list_active).toBe(false);
+  // Full stop (remainder 0) is blocked; a positive remainder stays available and unblocked with the quantity.
+  expect(menuItem(before, 'lab-item-3')).toMatchObject({ stop_list_active: true, stop_list_blocked: true });
+  expect(menuItem(before, 'lab-item-11')).toMatchObject({ stop_list_active: true, stop_list_blocked: false, stop_list_available_quantity: 4 });
+  const stop = await request.post(edgeApi(kitchen, '/kitchen/stop-list-updates'), { data: { catalog_item_id: 'lab-item-5', active: true, reason: 'test', available_quantity: 0 } });
+  expect(stop.ok()).toBe(true);
+  const stopList = await (await request.get(edgeApi(kitchen, '/kitchen/stop-list'))).json();
+  expect(stopList.some((entry: { catalog_item_id: string; active: boolean }) => entry.catalog_item_id === 'lab-item-5' && entry.active)).toBe(true);
+  // Single source of truth: the stop-list change is reflected in the menu read with no separate write.
+  const after = await (await request.get(edgeApi(kitchen, '/menu/items'))).json();
+  expect(menuItem(after, 'lab-item-5')).toMatchObject({ stop_list_active: true, stop_list_blocked: true });
+  // A limited-stock update keeps the item unblocked and carries the remainder through to the menu.
+  await request.post(edgeApi(kitchen, '/kitchen/stop-list-updates'), { data: { catalog_item_id: 'lab-item-5', active: true, available_quantity: 6 } });
+  const limited = await (await request.get(edgeApi(kitchen, '/menu/items'))).json();
+  expect(menuItem(limited, 'lab-item-5')).toMatchObject({ stop_list_active: true, stop_list_blocked: false, stop_list_available_quantity: 6 });
+  const waiter = await open(page, request, 'edge', '/mobile/waiter', { role: 'manager', dataset: 'large' });
+  const menu = await (await request.get(edgeApi(waiter, '/menu/items'))).json();
+  expect(menu.length).toBe(220);
+  expect(menu.some((item: { stop_list_active?: boolean }) => item.stop_list_active)).toBe(true);
+});
+
 test('Edge uses the cashier actor, opens Info Center and reloads after local SSE', async ({ page, request }) => {
   await open(page, request, 'edge', '/', { role: 'cashier', scenario: 'burst', events: 600 });
   const login = page.waitForResponse(response => response.url().endsWith('/api/v1/auth/pin-login') && response.ok());
