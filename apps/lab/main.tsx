@@ -3,16 +3,13 @@ import { createRoot } from 'react-dom/client';
 import { ArrowDownRight, ArrowUpRight, Cloud, Monitor, PanelsTopLeft, RotateCcw } from 'lucide-react';
 import '@fontsource-variable/onest';
 import { datasets, scenarios, sizes } from '../../packages/mock-runtime';
-import { tasks as cloudTasks } from '../../lab/tasks/cloud';
-import { tasks as edgeTasks } from '../../lab/tasks/edge';
-import { tasks as platformTasks } from '../../lab/tasks/platform';
-import { presets } from '../../lab/tasks/presets';
+import { launches, type Launch } from '../../lab/tasks/launches';
 import './style.css';
 
 const workspaces = {
-  cloud: { title: 'Cloud UI', icon: Cloud, description: 'Open the Cloud Manager with a synthetic restaurant.', roles: ['organization_manage', 'reader'], tasks: cloudTasks },
-  edge: { title: 'Edge UI', icon: Monitor, description: 'Open POS on a synthetic terminal and choose a viewport.', roles: ['cashier', 'manager'], tasks: edgeTasks },
-  platform: { title: 'Platform UI', icon: PanelsTopLeft, description: 'Open the Platform workspace for synthetic organizations.', roles: ['admin', 'operator', 'customer'], tasks: platformTasks },
+  cloud: { title: 'Cloud UI', icon: Cloud, description: 'Open the Cloud Manager with a synthetic restaurant.', roles: ['organization_manage', 'reader'] },
+  edge: { title: 'Edge UI', icon: Monitor, description: 'Open POS on a synthetic terminal and choose a viewport.', roles: ['cashier', 'manager'] },
+  platform: { title: 'Platform UI', icon: PanelsTopLeft, description: 'Open the Platform workspace for synthetic organizations.', roles: ['admin', 'operator', 'customer'] },
 };
 type Area = keyof typeof workspaces;
 type Product = { name: string; origin: string; start: string; role: string };
@@ -194,18 +191,23 @@ function App() {
         <table className="lab-audit"><thead><tr><th>Method</th><th>Path</th><th>Status</th><th>Result</th></tr></thead>
           <tbody>{audit.map((entry, index) => <tr key={index}><td>{entry.method}</td><td>{entry.path}</td><td>{entry.status}</td><td>{entry.kind}</td></tr>)}</tbody></table>
       </details>}
-      <details className="lab-tasks"><summary>Candidate tasks</summary>
-        <div className="lab-task-list">{workspaces[area].tasks.map(task => <article key={task.id}>
-          <strong>{task.id} · {task.title}</strong><p>{task.expected}</p><p>{presets[task.id].kind} · {task.level} · {typeof task.minutes === 'number' ? task.minutes : task.minutes.min + '–' + task.minutes.max} min</p><p>{task.current}</p><ul>{task.acceptance.map(item => <li key={item}>{item}</li>)}</ul>
+      <details className="lab-tasks"><summary>Launch catalog</summary>
+        <p className="lab-tracks">Two tracks: <strong>Survey</strong> — describe several findings with screen, steps, file and line, why it matters and a direction to improve; <strong>Solution</strong> — take one problem and address it end to end. There are no model answers. See the <a href="https://github.com/serty2005/plice-frontend-lab/blob/main/docs/candidate-guide.md" target="_blank" rel="noreferrer">candidate guide</a>.</p>
+        <div className="lab-task-list">{launches.filter(launch => launch.workspace === area).map((launch: Launch) => <article key={launch.id}>
+          <strong>{launch.id} · {launch.title}</strong><p className="lab-launch-area">{launch.area}</p>
+          <ol>{launch.steps.map(step => <li key={step}>{step}</li>)}</ol>
+          <p className="lab-launch-code">Start in code:</p>
+          <ul className="lab-launch-entry">{launch.codeEntry.map(entry => <li key={entry}><code>{entry}</code></li>)}</ul>
+          {launch.notes && <p className="lab-launch-note">{launch.notes}</p>}
           <button className="lab-reset" type="button" onClick={() => {
-            const { kind: _kind, start: path, viewport: size = 'full', ...conditions } = presets[task.id];
+            const { start: path, viewport: size = 'full', ...conditions } = launch.preset;
             const configured = { ...initialSettings(area), ...conditions };
             setSettings(configured);
             setStart(path);
             setViewport(size);
-            setExercise(task.id);
-            history.replaceState(null, '', scenarioUrl(area, configured, path, size, task.id));
-          }}>Use scenario</button>
+            setExercise(launch.id);
+            history.replaceState(null, '', scenarioUrl(area, configured, path, size, launch.id));
+          }}>Load launch</button>
         </article>)}</div>
       </details>
     </main>}

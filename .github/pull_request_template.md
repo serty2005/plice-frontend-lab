@@ -1,3 +1,6 @@
+<!-- Maintainer pull request. Candidates: use a track template instead —
+     ?template=survey.md (Survey) or ?template=fix.md (Solution). -->
+
 ## Change
 
 Describe the screen or Lab component and the intended result.

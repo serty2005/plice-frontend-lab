@@ -137,4 +137,12 @@ button.lab-area { text-align: left; cursor: pointer; color: var(--lab-ink); }
 .lab-live iframe { display: block; border: 0; max-width: none; }
 .lab-audit { width: 100%; text-align: start; font-family: monospace; }
 .lab-tasks { margin-top: 16px; }
-.lab-task-list article { padding: 12px; border: 1px solid var(--lab-border); border-radius: 8px; }
+.lab-task-list article { padding: 12px; border: 1px solid var(--lab-border); border-radius: 8px; display: grid; gap: 6px; }
+.lab-tracks { font-size: 13px; color: var(--lab-muted); padding: 0 18px; line-height: 1.5; }
+.lab-tracks a { color: var(--lab-accent); }
+.lab-launch-area { font-size: 12px; color: var(--lab-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.lab-launch-code { font-size: 12px; color: var(--lab-muted); margin: 4px 0 0; }
+.lab-launch-entry { margin: 0; padding-left: 18px; }
+.lab-launch-entry code { font-size: 12px; }
+.lab-launch-note { font-size: 12px; color: var(--lab-muted); font-style: italic; }
+.lab-task-list ol { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
