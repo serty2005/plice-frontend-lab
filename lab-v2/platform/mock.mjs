@@ -71,12 +71,61 @@ function buildDeployment() {
   return { org, dep, deployments, projection, license, nodes, operations, requests };
 }
 
+function isEntitlements(value) {
+  return !!value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every((enabled) => typeof enabled === 'boolean');
+}
+
+function buildLicenseQueue() {
+  const base = Date.now(), DAY = 86_400_000, ago = (ms) => stamp(base - ms), ahead = (ms) => stamp(base + ms);
+  const names = ['Harbor Line Flagship', 'Northgate Canteen', 'Riverside Bakery', 'Summit Food Court'];
+  const deployments = names.map((name, i) => ({ org: id('019a7007', i + 1), dep: id('019a7107', i + 1), name, organization_name: `Example organization ${i + 1}` }));
+  const entitlementsFor = (seed) => Object.fromEntries(LICENSE_MODULES.map((module, i) => [module, (i + seed) % 3 !== 2]));
+  const licenses = new Map(deployments.map((d, i) => [`${d.org}/${d.dep}`, { configured: true, desired: { status: 'active', entitlements: entitlementsFor(i), issued_at: ago(30 * DAY), expires_at: ahead(90 * DAY) }, desired_version: 2, observed_version: 2, observed_status: 'active', reconciled: true }]));
+  const STATUS = ['pending', 'pending', 'approved', 'rejected', 'pending', 'approved'];
+  const requests = Array.from({ length: 18 }, (_, i) => {
+    const d = deployments[i % deployments.length], status = STATUS[i % STATUS.length], ent = entitlementsFor(i);
+    const row = { request_id: id('019a7408', i + 1), organization_id: d.org, organization_name: d.organization_name, deployment_id: d.dep, deployment_name: d.name, status, version: 1, entitlements: ent, comment: `License change request ${i + 1}`, created_by: 'operator@example.test', created_at: ago((18 - i) * 3_600_000), issued_at: ago(DAY), expires_at: ahead(120 * DAY) };
+    if (status !== 'pending') { row.version = 2; row.decision_reason = status === 'approved' ? 'Approved by platform' : 'Declined by platform'; row.decided_by = 'platform@example.test'; row.decided_at = ago((18 - i) * 3_600_000 - 1_800_000); }
+    if (status === 'approved') { row.approved_entitlements = ent; row.approved_issued_at = ago(DAY); row.approved_expires_at = ahead(120 * DAY); row.license_version = 2; row.operation_id = id('019a7508', i + 1); }
+    return row;
+  });
+  return { deployments, licenses, requests, byId: new Map(requests.map((row) => [row.request_id, row])), byKey: new Map() };
+}
+
+function decideRequest(path, body, queue) {
+  const match = /^\/platform\/licenses\/v1\/requests\/([^/]+)\/decision$/.exec(path);
+  if (!match) return { status: 404, body: { error_code: 'NOT_FOUND' } };
+  const request = queue.byId.get(decodeURIComponent(match[1]));
+  if (!request) return { status: 404, body: { error_code: 'NOT_FOUND' } };
+  const input = body || {};
+  if (!['approved', 'rejected'].includes(input.decision) || !UUID.test(input.idempotency_key ?? '') || typeof input.reason !== 'string' || input.reason.trim().length < 3 || !Number.isSafeInteger(input.expected_version)) return { status: 400, body: { error_code: 'INVALID_DECISION' } };
+  const stored = queue.byKey.get(input.idempotency_key);
+  if (stored) return { status: 200, body: { request: structuredClone(stored) } };
+  if (request.status !== 'pending' || request.version !== input.expected_version) return { status: 409, body: { error_code: 'VERSION_CONFLICT' } };
+  if (input.decision === 'approved' && !isEntitlements(input.entitlements)) return { status: 400, body: { error_code: 'INVALID_DECISION' } };
+  request.status = input.decision;
+  request.version += 1;
+  request.decision_reason = input.reason;
+  request.decided_by = 'fixture@example.test';
+  request.decided_at = new Date().toISOString();
+  if (input.decision === 'approved') {
+    request.approved_entitlements = { ...input.entitlements };
+    if (input.issued_at) request.approved_issued_at = input.issued_at;
+    if (input.expires_at) request.approved_expires_at = input.expires_at;
+    request.license_version = request.version;
+    request.operation_id = id('019a7588', request.version);
+  }
+  queue.byKey.set(input.idempotency_key, structuredClone(request));
+  return { status: 200, body: { request: structuredClone(request) } };
+}
+
 export function createState(settings = {}) {
   const count = ({ empty: 0, minimal: 1, large: 30, stress: 150, partial: 3, 'platform-xl': 500 })[settings.dataset] ?? 1;
   return {
     organizations: Array.from({ length: count }, (_, i) => ({ organization_id: id('019a7000', i + 19), display_name: settings.dataset === 'platform-xl' ? `${['Кофейня Север', 'Bistro Meridian', 'Семейный ресторан Уют', 'The Long Table Kitchen and Bakery'][i % 4]} ${String(i + 1).padStart(3, '0')}` : i ? `Example restaurant ${i + 1}` : 'Example restaurant', slug: `example-restaurant-${i + 1}`, status: 'active' })),
     operations: settings.dataset === 'platform-operations' ? buildOperations(Date.now()) : null,
     deployment: settings.dataset === 'platform-deployment' ? buildDeployment() : null,
+    licenseQueue: settings.dataset === 'platform-licenses' ? buildLicenseQueue() : null,
   };
 }
 function page(rows, query, scoped = false) {
@@ -128,6 +177,7 @@ export async function handle({ method, path, body: requestBody, query = new URLS
   if (!isApi(path)) return undefined;
   if (method !== 'GET') {
     if (method === 'POST' && state.operations && settings.dataset === 'platform-operations') return dispatchWorkflow(path, requestBody, state.operations);
+    if (method === 'POST' && state.licenseQueue && settings.dataset === 'platform-licenses') return decideRequest(path, requestBody, state.licenseQueue);
     return { status: 403, body: { error_code: 'LAB_READ_ONLY' } };
   }
   const now = new Date().toISOString();
@@ -155,6 +205,11 @@ export async function handle({ method, path, body: requestBody, query = new URLS
       }
       const result = feedPage(rows, query);
       body = { schema_version: 1, events: result.items.map((event) => structuredClone(event)), observed_at: now, next_cursor: result.next_cursor };
+      break;
+    }
+    case '/platform/licenses/v1/requests': {
+      if (!state.licenseQueue) return undefined;
+      body = { requests: structuredClone(state.licenseQueue.requests) };
       break;
     }
     case '/platform/organizations/v1/organizations': {
@@ -213,6 +268,14 @@ export async function handle({ method, path, body: requestBody, query = new URLS
         if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/license$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: structuredClone(dep.license) };
         if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/requests$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: { requests: structuredClone(dep.requests) } };
         if ((m = /^\/platform\/operations\/v1\/organizations\/([^/]+)\/operations$/.exec(path)) && decode(m[1]) === dep.org) return { status: 200, body: { operations: structuredClone(dep.operations) } };
+      }
+      const queue = state.licenseQueue;
+      if (queue) {
+        const snapshot = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/license$/.exec(path);
+        if (snapshot) {
+          const license = queue.licenses.get(`${decodeURIComponent(snapshot[1])}/${decodeURIComponent(snapshot[2])}`);
+          return license ? { status: 200, body: structuredClone(license) } : { status: 404, body: { error_code: 'NOT_FOUND' } };
+        }
       }
       const match = /^\/platform\/organizations\/v1\/organizations\/([^/]+)$/.exec(path);
       if (!match || settings.dataset !== 'platform-xl') return undefined;

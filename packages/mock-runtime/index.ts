@@ -28,6 +28,7 @@ export const datasets = {
   'platform-xl': 'Platform XL',
   'platform-operations': 'Platform operations',
   'platform-deployment': 'Platform deployment detail',
+  'platform-licenses': 'Platform license requests queue',
   edge: 'Edge cases',
   partial: 'Partial coverage',
 } as const;

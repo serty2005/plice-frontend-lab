@@ -362,4 +362,19 @@ export const launches: Launch[] = [
     codeEntry: ['platform-ui-g/src/features/deployments/DeploymentDetailPage.tsx', 'platform-ui-g/src/features/licenses/DeploymentLicense.tsx', 'platform-ui-g/src/features/fleet/DeploymentFleet.tsx'],
     notes: 'Training exercise with synthetic records; do not infer production status.',
   },
+  {
+    id: 'PLATFORM-07',
+    workspace: 'platform',
+    title: 'License requests queue',
+    area: 'licenses',
+    preset: { start: '/license-requests', role: 'admin', dataset: 'platform-licenses', viewport: 'full' },
+    steps: [
+      'Open the license requests queue and read the pending and history tabs.',
+      'Select a pending request and compare the requested entitlements and period against the deployment snapshot.',
+      'Choose a decision, enter a reason, confirm, and watch the request move to history.',
+      'Reopen the same request and confirm its state after the decision.',
+    ],
+    codeEntry: ['platform-ui-g/src/features/licenses/LicenseRequestsQueue.tsx', 'platform-ui-g/src/features/licenses/requests.ts', 'platform-ui-g/src/features/licenses/LicenseParameters.tsx'],
+    notes: 'Training exercise with synthetic records; do not infer production status.',
+  },
 ];

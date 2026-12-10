@@ -124,3 +124,40 @@ test('deployment detail serves projection, license, fleet, operations and reques
   const foreign = (await get(`/platform/fleet/v1/organizations/${org}/deployments/019a7106-0000-7000-8000-000000000999/nodes`));
   assert.equal(foreign, undefined);
 });
+
+test('license queue lists requests, decides once and refuses stale versions', async () => {
+  const settings = { dataset: 'platform-licenses', role: 'admin' }, state = createState(settings);
+  const get = async (path) => handle({ method: 'GET', path, settings, state });
+  const post = (path, body) => handle({ method: 'POST', path, body, settings, state });
+
+  const requests = (await get('/platform/licenses/v1/requests')).body.requests;
+  assert.ok(requests.length >= 12);
+  assert.ok(new Set(requests.map((row) => row.status)).size > 1);
+  const pending = requests.find((row) => row.status === 'pending');
+  assert.ok(pending);
+
+  const snapshot = (await get(`/platform/licenses/v1/organizations/${pending.organization_id}/deployments/${pending.deployment_id}/license`)).body;
+  assert.ok(snapshot.configured && snapshot.desired.status === 'active');
+
+  const decision = (decision, key, version, extra = {}) => post(`/platform/licenses/v1/requests/${pending.request_id}/decision`, { decision, reason: 'Reviewed for the exercise', expected_version: version, idempotency_key: key, ...extra });
+  const entitlements = pending.entitlements;
+  const key = '019a7409-0000-7000-8000-000000000001';
+  const first = await decision('approved', key, pending.version, { entitlements, issued_at: snapshot.desired.issued_at, expires_at: snapshot.desired.expires_at });
+  assert.equal(first.status, 200);
+  assert.equal(first.body.request.status, 'approved');
+  assert.equal(first.body.request.version, pending.version + 1);
+  assert.equal(first.body.request.license_version, pending.version + 1);
+
+  const replay = await decision('approved', key, pending.version, { entitlements });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.request.operation_id, first.body.request.operation_id);
+
+  const stale = await decision('rejected', '019a7409-0000-7000-8000-000000000002', pending.version);
+  assert.equal(stale.status, 409);
+
+  const missing = await post('/platform/licenses/v1/requests/019a7408-0000-7000-8000-000000009999/decision', { decision: 'approved', reason: 'none', expected_version: 1, idempotency_key: '019a7409-0000-7000-8000-000000000003', entitlements });
+  assert.equal(missing.status, 404);
+
+  const readOnly = await handle({ method: 'POST', path: `/platform/licenses/v1/requests/${pending.request_id}/decision`, body: { decision: 'approved', reason: 'x', expected_version: 1, idempotency_key: key }, settings: { dataset: 'large' }, state: createState({ dataset: 'large' }) });
+  assert.equal(readOnly.status, 403);
+});

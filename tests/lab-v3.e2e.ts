@@ -89,6 +89,26 @@ test('Platform deployment card renders overview, devices and operations tabs', a
   expect(await operationRows.count()).toBeLessThan(total);
 });
 
+test('Platform license queue decides a request and moves it to history', async ({ page, request }) => {
+  await open(page, request, 'platform', '/license-requests', { role: 'admin', dataset: 'platform-licenses' });
+  const pendingRows = page.locator('#license-queue-panel-pending tbody tr');
+  await expect(pendingRows.first()).toBeVisible();
+  const before = await pendingRows.count();
+  expect(before).toBeGreaterThan(0);
+
+  await pendingRows.first().getByRole('button', { name: /review/i }).click();
+  const review = page.locator('.license-request-review');
+  await expect(review).toBeVisible();
+  await review.locator('textarea').fill('Reviewed during the lab exercise');
+  const decided = page.waitForResponse((response) => response.url().includes('/decision') && response.request().method() === 'POST');
+  await review.getByRole('button').first().click();
+  const response = await decided;
+  expect(response.status()).toBe(200);
+  await expect(page.locator('#license-queue-panel-history tbody tr').first()).toBeVisible();
+  await page.locator('#license-queue-tab-pending').click();
+  await expect(pendingRows).toHaveCount(before - 1);
+});
+
 test('Edge POS and KDS launches load with their presets', async ({ page }) => {
   await page.goto('/?area=edge');
   await page.getByText('Launch catalog', { exact: true }).click();
