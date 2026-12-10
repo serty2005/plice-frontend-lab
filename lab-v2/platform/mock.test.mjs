@@ -76,6 +76,11 @@ test('operations feed pages, resolves a selected attempt and dispatches a workfl
   const other = await dispatch('019a70cc-0000-7000-8000-000000000002');
   assert.notEqual(other.body.operation_id, receipt.body.operation_id);
 
+  // Reusing a key for a different workflow is a client mistake, not a safe retry.
+  const reused = await handle({ method: 'POST', path: `/platform/operations/v1/workflows/${catalog.workflows[1]}/runs`, body: { idempotency_key: key, scope: 'platform', expected_revision: catalog.definition_sha }, settings, state });
+  assert.equal(reused.status, 409);
+  assert.equal(reused.body.error_code, 'IDEMPOTENCY_KEY_REUSED');
+
   const stored = (await get(`/platform/operations/v1/workflow-runs/${receipt.body.operation_id}`)).body;
   assert.equal(stored.operation_id, receipt.body.operation_id);
 
@@ -148,9 +153,21 @@ test('license queue lists requests, decides once and refuses stale versions', as
   assert.equal(first.body.request.version, pending.version + 1);
   assert.equal(first.body.request.license_version, pending.version + 1);
 
-  const replay = await decision('approved', key, pending.version, { entitlements });
+  // An identical replay is the safe retry the idempotency key promises.
+  const replay = await decision('approved', key, pending.version, { entitlements, issued_at: snapshot.desired.issued_at, expires_at: snapshot.desired.expires_at });
   assert.equal(replay.status, 200);
   assert.equal(replay.body.request.operation_id, first.body.request.operation_id);
+
+  // Reusing the key with a different body must be refused, not silently confirmed.
+  const conflict = await decision('rejected', key, pending.version, { entitlements });
+  assert.equal(conflict.status, 409);
+  assert.equal(conflict.body.error_code, 'IDEMPOTENCY_KEY_REUSED');
+
+  // The approval is applied to the deployment's license, so a later read is current.
+  const updated = (await get(`/platform/licenses/v1/organizations/${pending.organization_id}/deployments/${pending.deployment_id}/license`)).body;
+  assert.deepEqual(updated.desired.entitlements, entitlements);
+  assert.equal(updated.desired_version, snapshot.desired_version + 1);
+  assert.equal(updated.observed_version, updated.desired_version);
 
   const stale = await decision('rejected', '019a7409-0000-7000-8000-000000000002', pending.version);
   assert.equal(stale.status, 409);
@@ -160,4 +177,43 @@ test('license queue lists requests, decides once and refuses stale versions', as
 
   const readOnly = await handle({ method: 'POST', path: `/platform/licenses/v1/requests/${pending.request_id}/decision`, body: { decision: 'approved', reason: 'x', expected_version: 1, idempotency_key: key }, settings: { dataset: 'large' }, state: createState({ dataset: 'large' }) });
   assert.equal(readOnly.status, 403);
+});
+
+test('license queue opens the deployment card it links to', async () => {
+  const settings = { dataset: 'platform-licenses', role: 'admin' }, state = createState(settings);
+  const get = async (path) => handle({ method: 'GET', path, settings, state });
+
+  const requests = (await get('/platform/licenses/v1/requests')).body.requests;
+  const seen = new Set();
+  for (const request of requests) {
+    const key = `${request.organization_id}/${request.deployment_id}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const org = request.organization_id, dep = request.deployment_id;
+
+    const list = await get(`/platform/deployments/v1/organizations/${org}/deployments`);
+    assert.equal(list.status, 200);
+    assert.ok(list.body.deployments.some((row) => row.deployment_id === dep));
+
+    const projection = await get(`/platform/implementation/v1/organizations/${org}/projection`);
+    assert.equal(projection.status, 200);
+    assert.equal(projection.body.organization_id, org);
+
+    const license = await get(`/platform/licenses/v1/organizations/${org}/deployments/${dep}/license`);
+    assert.equal(license.status, 200);
+    assert.ok(license.body.configured);
+
+    const nodes = await get(`/platform/fleet/v1/organizations/${org}/deployments/${dep}/nodes`);
+    assert.equal(nodes.status, 200);
+    assert.ok(nodes.body.nodes.length > 0);
+
+    const operations = await get(`/platform/operations/v1/organizations/${org}/operations`);
+    assert.equal(operations.status, 200);
+    assert.ok(operations.body.operations.length > 0);
+
+    const scopedRequests = await get(`/platform/licenses/v1/organizations/${org}/deployments/${dep}/requests`);
+    assert.equal(scopedRequests.status, 200);
+    assert.ok(scopedRequests.body.requests.every((row) => row.deployment_id === dep));
+  }
+  assert.equal(seen.size, 4);
 });

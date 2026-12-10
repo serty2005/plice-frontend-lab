@@ -9,6 +9,18 @@ const EVENT_STATUSES = ['started', 'waiting', 'running', 'completed', 'failed', 
 const FRESHNESS = ['fresh', 'stale', 'unknown', 'historical'];
 const stamp = (ms) => new Date(ms).toISOString();
 
+// Canonical request fingerprint: a correct server binds an idempotency key to the
+// exact request that first used it, so a replay with a different method, path or body
+// is a client mistake, not a safe retry.
+function canonical(value) {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object') return `{${Object.keys(value).sort().map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
+  return JSON.stringify(value ?? null);
+}
+function fingerprint(method, path, body) {
+  return `${method} ${path} ${canonical(body && typeof body === 'object' && !Array.isArray(body) ? body : {})}`;
+}
+
 function buildOperations(base) {
   const source = id('019a7005', 1);
   const events = Array.from({ length: 48 }, (_, i) => {
@@ -32,10 +44,9 @@ function observation(checkedMs) {
 
 const LICENSE_MODULES = ['cloud-subscription', 'table-mode', 'kitchen-mode', 'waiter-space', 'telegram-worker', 'ticket-mode', 'guests', 'delivery'];
 
-function buildDeployment() {
-  const org = id('019a7006', 1), dep = id('019a7106', 1), host = id('019a7206', 1), base = Date.now();
+function buildDeploymentCard({ org, dep, host, name }) {
+  const base = Date.now();
   const ago = (ms) => stamp(base - ms), ahead = (ms) => stamp(base + ms), DAY = 86_400_000;
-  const name = 'Harbor Line Flagship';
   const deployments = [{ deployment_id: dep, display_name: name, deployment_class: 'standard', lifecycle_state: 'active', country_code: 'ID', public_fqdn: 'harbor-line.example.test' }];
   const stage = (kind, code, ms) => ({ stage: kind, status: 'complete', evidence_code: code, observed_at: ago(ms) });
   const stages = [stage('organization', 'organization.ready', 9e6), stage('deployment', 'deployment.ready', 8e6), stage('host_bootstrap', 'host.ready', 7e6), stage('agent_enrollment', 'agent.enrolled', 6e6), stage('release', 'release.installed', 5e6), stage('license', 'license.active', 4e6), stage('ingress', 'ingress.reachable', 3e6), stage('backup', 'backup.recent', 2e6), stage('ready', 'ready.ok', 1e6)];
@@ -71,6 +82,23 @@ function buildDeployment() {
   return { org, dep, deployments, projection, license, nodes, operations, requests };
 }
 
+function buildDeployment() {
+  return buildDeploymentCard({ org: id('019a7006', 1), dep: id('019a7106', 1), host: id('019a7206', 1), name: 'Harbor Line Flagship' });
+}
+
+// A correct server resolves one deployment card against several (org, dep) pairs.
+function cardGet(path, card) {
+  const decode = decodeURIComponent;
+  let m;
+  if ((m = /^\/platform\/deployments\/v1\/organizations\/([^/]+)\/deployments$/.exec(path)) && decode(m[1]) === card.org) return { status: 200, body: { deployments: structuredClone(card.deployments) } };
+  if ((m = /^\/platform\/implementation\/v1\/organizations\/([^/]+)\/projection$/.exec(path)) && decode(m[1]) === card.org) return { status: 200, body: structuredClone(card.projection) };
+  if ((m = /^\/platform\/fleet\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/nodes$/.exec(path)) && decode(m[1]) === card.org && decode(m[2]) === card.dep) return { status: 200, body: { nodes: structuredClone(card.nodes) } };
+  if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/license$/.exec(path)) && decode(m[1]) === card.org && decode(m[2]) === card.dep) return { status: 200, body: structuredClone(card.license) };
+  if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/requests$/.exec(path)) && decode(m[1]) === card.org && decode(m[2]) === card.dep) return { status: 200, body: { requests: structuredClone(card.requests) } };
+  if ((m = /^\/platform\/operations\/v1\/organizations\/([^/]+)\/operations$/.exec(path)) && decode(m[1]) === card.org) return { status: 200, body: { operations: structuredClone(card.operations) } };
+  return undefined;
+}
+
 function isEntitlements(value) {
   return !!value && typeof value === 'object' && !Array.isArray(value) && Object.values(value).every((enabled) => typeof enabled === 'boolean');
 }
@@ -89,7 +117,15 @@ function buildLicenseQueue() {
     if (status === 'approved') { row.approved_entitlements = ent; row.approved_issued_at = ago(DAY); row.approved_expires_at = ahead(120 * DAY); row.license_version = 2; row.operation_id = id('019a7508', i + 1); }
     return row;
   });
-  return { deployments, licenses, requests, byId: new Map(requests.map((row) => [row.request_id, row])), byKey: new Map() };
+  // The PLATFORM-07 queue links each row to its deployment card, so the same dataset
+  // must serve the card endpoints. Each card's license is the shared queue entry, so a
+  // decision taken on the queue is reflected when the card is opened afterwards.
+  const cards = deployments.map((d, i) => {
+    const card = buildDeploymentCard({ org: d.org, dep: d.dep, host: id('019a7207', i + 1), name: d.name });
+    card.license = licenses.get(`${d.org}/${d.dep}`);
+    return card;
+  });
+  return { deployments, licenses, requests, byId: new Map(requests.map((row) => [row.request_id, row])), byKey: new Map(), cards };
 }
 
 function decideRequest(path, body, queue) {
@@ -99,8 +135,12 @@ function decideRequest(path, body, queue) {
   if (!request) return { status: 404, body: { error_code: 'NOT_FOUND' } };
   const input = body || {};
   if (!['approved', 'rejected'].includes(input.decision) || !UUID.test(input.idempotency_key ?? '') || typeof input.reason !== 'string' || input.reason.trim().length < 3 || !Number.isSafeInteger(input.expected_version)) return { status: 400, body: { error_code: 'INVALID_DECISION' } };
+  const fp = fingerprint('POST', path, input);
   const stored = queue.byKey.get(input.idempotency_key);
-  if (stored) return { status: 200, body: { request: structuredClone(stored) } };
+  if (stored) {
+    if (stored.fingerprint !== fp) return { status: 409, body: { error_code: 'IDEMPOTENCY_KEY_REUSED' } };
+    return { status: 200, body: { request: structuredClone(stored.request) } };
+  }
   if (request.status !== 'pending' || request.version !== input.expected_version) return { status: 409, body: { error_code: 'VERSION_CONFLICT' } };
   if (input.decision === 'approved' && !isEntitlements(input.entitlements)) return { status: 400, body: { error_code: 'INVALID_DECISION' } };
   request.status = input.decision;
@@ -114,8 +154,21 @@ function decideRequest(path, body, queue) {
     if (input.expires_at) request.approved_expires_at = input.expires_at;
     request.license_version = request.version;
     request.operation_id = id('019a7588', request.version);
+    const license = queue.licenses.get(`${request.organization_id}/${request.deployment_id}`);
+    if (license) {
+      license.desired = {
+        status: 'active',
+        entitlements: { ...input.entitlements },
+        issued_at: input.issued_at || license.desired.issued_at,
+        expires_at: input.expires_at || license.desired.expires_at,
+      };
+      license.desired_version += 1;
+      license.observed_version = license.desired_version;
+      license.observed_status = 'active';
+      license.reconciled = true;
+    }
   }
-  queue.byKey.set(input.idempotency_key, structuredClone(request));
+  queue.byKey.set(input.idempotency_key, { fingerprint: fp, request: structuredClone(request) });
   return { status: 200, body: { request: structuredClone(request) } };
 }
 
@@ -158,8 +211,12 @@ function dispatchWorkflow(path, body, ops) {
   if (typeof payload.idempotency_key !== 'string' || !UUID.test(payload.idempotency_key) || payload.scope !== 'platform' || payload.expected_revision !== ops.definition) {
     return { status: 400, body: { error_code: 'VALIDATION_ERROR' } };
   }
+  const fp = fingerprint('POST', path, payload);
   const existing = ops.byKey.get(payload.idempotency_key);
-  if (existing) return { status: 200, body: structuredClone(existing) };
+  if (existing) {
+    if (existing.fingerprint !== fp) return { status: 409, body: { error_code: 'IDEMPOTENCY_KEY_REUSED' } };
+    return { status: 200, body: structuredClone(existing.receipt) };
+  }
   ops.seq += 1;
   const now = stamp(Date.now());
   const receipt = {
@@ -168,7 +225,7 @@ function dispatchWorkflow(path, body, ops) {
     dispatch_state: 'acknowledged', status: 'succeeded', error_code: '', attempt_id: null,
     execution_status: 'unknown', created_at: now, updated_at: now,
   };
-  ops.byKey.set(payload.idempotency_key, receipt);
+  ops.byKey.set(payload.idempotency_key, { fingerprint: fp, receipt });
   ops.byOp.set(receipt.operation_id, receipt);
   return { status: 202, body: structuredClone(receipt) };
 }
@@ -258,24 +315,10 @@ export async function handle({ method, path, body: requestBody, query = new URLS
           return receipt ? { status: 200, body: structuredClone(receipt) } : { status: 404, body: { error_code: 'NOT_FOUND' } };
         }
       }
-      const dep = state.deployment;
-      if (dep) {
-        const decode = decodeURIComponent;
-        let m;
-        if ((m = /^\/platform\/deployments\/v1\/organizations\/([^/]+)\/deployments$/.exec(path)) && decode(m[1]) === dep.org) return { status: 200, body: { deployments: structuredClone(dep.deployments) } };
-        if ((m = /^\/platform\/implementation\/v1\/organizations\/([^/]+)\/projection$/.exec(path)) && decode(m[1]) === dep.org) return { status: 200, body: structuredClone(dep.projection) };
-        if ((m = /^\/platform\/fleet\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/nodes$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: { nodes: structuredClone(dep.nodes) } };
-        if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/license$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: structuredClone(dep.license) };
-        if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/requests$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: { requests: structuredClone(dep.requests) } };
-        if ((m = /^\/platform\/operations\/v1\/organizations\/([^/]+)\/operations$/.exec(path)) && decode(m[1]) === dep.org) return { status: 200, body: { operations: structuredClone(dep.operations) } };
-      }
-      const queue = state.licenseQueue;
-      if (queue) {
-        const snapshot = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/license$/.exec(path);
-        if (snapshot) {
-          const license = queue.licenses.get(`${decodeURIComponent(snapshot[1])}/${decodeURIComponent(snapshot[2])}`);
-          return license ? { status: 200, body: structuredClone(license) } : { status: 404, body: { error_code: 'NOT_FOUND' } };
-        }
+      const cards = state.deployment ? [state.deployment] : state.licenseQueue ? state.licenseQueue.cards : [];
+      for (const card of cards) {
+        const res = cardGet(path, card);
+        if (res) return res;
       }
       const match = /^\/platform\/organizations\/v1\/organizations\/([^/]+)$/.exec(path);
       if (!match || settings.dataset !== 'platform-xl') return undefined;

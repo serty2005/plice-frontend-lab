@@ -119,7 +119,7 @@ export function DeploymentDetailPage({ organizationID, deploymentID, csrfToken, 
           </div>
         </header>
 
-        {launching && impl && <LaunchProgress stages={impl.stages} canRequestLicense={canRequestLicense} onRequestLicense={() => onNavigate('/licenses?mode=customer&server=' + encodeURIComponent(deploymentID))} />}
+        {launching && impl && <LaunchProgress stages={impl.stages} canRequestLicense={canRequestLicense} />}
 
         <Tabs
           idPrefix="server"
