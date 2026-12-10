@@ -141,3 +141,57 @@ test('Edge uses the cashier actor, opens Info Center and reloads after local SSE
   const notifications = page.waitForResponse(response => response.url().endsWith('/api/v1/ui/notifications') && response.ok());
   await notifications;
 });
+
+test('Cloud launch cards stay clickable at desktop and narrow widths', async ({ page }) => {
+  for (const width of [1280, 800]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto('/?area=cloud');
+    await page.getByText('Launch catalog', { exact: true }).click();
+    for (const id of ['CLOUD-01', 'CLOUD-02', 'CLOUD-03', 'CLOUD-04', 'CLOUD-05', 'CLOUD-06', 'CLOUD-07', 'CLOUD-08', 'CLOUD-09', 'CLOUD-10']) {
+      await page.locator('article').filter({ hasText: id }).getByRole('button', { name: 'Load launch', exact: true }).click();
+      expect(new URL(page.url()).searchParams.get('exercise')).toBe(id);
+    }
+  }
+});
+
+test('Cloud inventory documents launch renders its first page', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-07' }).getByRole('button', { name: 'Load launch' }).click();
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.locator('tbody tr')).toHaveCount(50);
+});
+
+test('Cloud catalog browse launch opens the large catalog', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-08' }).getByRole('button', { name: 'Load launch' }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'CLOUD-08', dataset: 'catalog-xl' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.getByRole('row', { name: /Nasi Goreng/ })).toBeVisible();
+});
+
+test('Cloud floor plan launch opens the editor', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-09' }).getByRole('button', { name: 'Load launch' }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'CLOUD-09', dataset: 'floor-plan', viewport: 'tablet' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.getByRole('button', { name: /Hall 1/ })).toBeVisible();
+  await expect(frame.getByRole('button', { name: /Table 1-1/ })).toBeVisible();
+});
+
+test('Cloud owner dashboard launch renders sales and settlements', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-10' }).getByRole('button', { name: 'Load launch' }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'CLOUD-10', dataset: 'owner-dashboard' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect(frame.locator('#overview-date-from')).toHaveValue('2026-10-28');
+  await expect(frame.getByText('Food', { exact: true }).first()).toBeVisible();
+  await expect(frame.getByText(/restaurant.*cash/i).first()).toBeVisible();
+});

@@ -1,4 +1,5 @@
 // Local synthetic fixtures only. Do not mount this handler in production.
+import {dashboardReport} from './dashboard.mjs';
 const prefix='/api/v1', now='2026-10-30T12:00:00Z';
 const base={status:'published',cloud_version:1,created_at:now,updated_at:now};
 const restaurant={...base,status:'active',id:'restaurant-1',name:'Demo Restaurant',timezone:'Asia/Makassar',currency:'IDR',legal_entity_ids:[],legal_entities_revision:1,business_day_mode:'standard',business_day_boundary_local_time:'05:00'};
@@ -22,8 +23,8 @@ const paths={
 };
 const emptyReads = new Set([
  '/manager/stop-list-updates', '/master-data/inventory/stop-list', '/master-data/pricing/policies',
- '/master-data/pricing/tax-rules', '/inventory/documents/', '/inventory/recalculation-jobs',
- '/master-data/restaurant-sections', '/master-data/warehouses', '/master-data/recipes/feed',
+ '/master-data/pricing/tax-rules', '/inventory/recalculation-jobs',
+ '/master-data/warehouses', '/master-data/recipes/feed',
  '/master-data/suppliers', '/receipt-templates', '/devices/unassigned',
 ]);
 export function createState(settings={}) {
@@ -32,14 +33,36 @@ export function createState(settings={}) {
   const source=collections[path][0]; collections[path].push({...source,id:`${id}-${n}`,restaurant_id:`restaurant-${n}`,...(id==='menu'?{category_id:`category-${n}`}:{})});
  }
  if(dataset==='empty') for(const key of Object.keys(collections)) if(key.startsWith('/master-data/catalog/')||key.startsWith('/master-data/modifiers/')||key.startsWith('/master-data/menu/')) collections[key]=[];
- const count=({large:100,stress:1000,edge:4})[dataset]||1, items=collections['/master-data/catalog/items'];
+ const count=({large:100,stress:1000,edge:4,'catalog-xl':2000})[dataset]||1, items=collections['/master-data/catalog/items'];
  for(let n=2;n<=count;n++) items.push({...items[0],id:`item-${n}`,name:dataset==='edge'?['','Crème brûlée 🍮','Free item — 零','Very long '+ 'catalog name '.repeat(12)][n-1]:`Demo item ${String(n).padStart(4,'0')}`,sku:`LAB-${n}`,status:dataset==='edge'&&n===3?'draft':dataset==='edge'&&n===4?'archived':'published'});
+ if(dataset==='catalog-xl') {
+  const folders=collections['/master-data/catalog/folders'];
+  for(let n=2;n<=41;n++) folders.push({...base,id:`folder-${n}`,parent_id:n<=9?'folder-1':`folder-${2+((n-10)%8)}`,name:`Catalog folder ${String(n).padStart(2,'0')}`,sort_order:n});
+  for(let n=1;n<items.length;n++) items[n].folder_id=`folder-${2+(n%40)}`;
+  const tags=collections['/master-data/catalog/tags'], categories=collections['/master-data/catalog/analytics-categories'];
+  for(let n=2;n<=5;n++) { tags.push({...base,id:`tag-${n}`,name:`Tag ${n}`,code:`TAG-${n}`}); categories.push({...base,id:`analytics-${n}`,name:`Category ${n}`,code:`CATEGORY-${n}`}); }
+  const links=collections['/master-data/catalog/item-tags'];
+  for(let n=1;n<items.length;n++) links.push({catalog_item_id:items[n].id,tag_id:`tag-${1+(n%5)}`,cloud_version:1,created_at:now});
+ }
  if(dataset==='large'||dataset==='stress') {
   const options=collections['/master-data/modifiers/options'];
   for(let n=2;n<=100;n++) options.push({...options[0],id:`option-${n}`,name:`Option ${String(n).padStart(3,'0')}`});
  }
  if(dataset==='edge'){collections['/master-data/modifiers/option-prices'][0].price_minor=0; collections['/master-data/menu/items'][0].price=0;}
- return {authenticated:true,sequence:0,collections};
+ collections['/master-data/floor/floor-plans']=[];
+ collections['/master-data/restaurant-sections']=[];
+ collections['/master-data/floor/tables']=[];
+ if(dataset==='owner-dashboard') collections['/master-data/sales-points']=restaurants.map((restaurant,i)=>({id:`point-${i+1}`,restaurant_id:restaurant.id,name:`Counter ${i+1}`,analytics_tag:`counter-${i+1}`,default_table_id:'',is_active:true,version:1,created_at:now,updated_at:now}));
+ if(dataset==='floor-plan') {
+  for(let n=1;n<=6;n++) {
+   const plan=`floor-${n}`, section=`section-${n}`;
+   collections['/master-data/floor/floor-plans'].push({...base,id:plan,restaurant_id:'restaurant-1',name:`Hall ${n}`,section_ids:[section]});
+   collections['/master-data/restaurant-sections'].push({id:section,restaurant_id:'restaurant-1',name:`Section ${n}`,mode:'hall_section',floor_plan_id:plan,is_default:n===1,is_active:true,version:1,created_at:now,updated_at:now});
+   for(let i=1;i<=3;i++) collections['/master-data/floor/tables'].push({...base,id:`table-${n}-${i}`,restaurant_id:'restaurant-1',floor_plan_id:plan,section_id:section,name:`Table ${n}-${i}`,seats:4,layout:null});
+  }
+ }
+ const documents=dataset==='large' ? Array.from({length:100},(_,i)=>({id:`document-${String(i+1).padStart(3,'0')}`,restaurant_id:'restaurant-1',warehouse_id:'warehouse-1',type:'PURCHASE',status:'unposted',origin:'cloud',is_system_approval:false,business_date_local:'2026-10-30',occurred_at:now,created_at:now,updated_at:now,current_revision_number:1,external_number:`INV-${String(i+1).padStart(3,'0')}`})) : [];
+ return {authenticated:true,sequence:0,collections,documents};
 }
 const ok=body=>({status:200,body});
 const error=(status,code)=>({status,body:{error:{code,message_key:status===403?'errors.forbidden':status===409?'errors.conflict':'errors.notFound'}}});
@@ -54,6 +77,14 @@ function putVersioned(state,route,body) {
  Object.assign(row,assignment?{active:body.active}:{price_minor:body.price_minor,currency:'IDR'}, {version:row.version+1,updated_at:now});
  return ok({...row});
 }
+function validLayout(value) {
+ const parts=['x_percent','y_percent','width_percent','height_percent'].map(key=>value[key]);
+ if(parts.some(part=>typeof part!=='string'||!/^\d{1,3}(\.\d{1,2})?$/.test(part)))return false;
+ const [x,y,w,h]=parts.map(Number), angle=value.rotation_degrees;
+ if(!['rectangle','circle'].includes(value.shape)||w<=0||h<=0||!Number.isInteger(angle)||angle<0||angle>359||(value.shape==='circle'&&w!==h))return false;
+ const radians=angle*Math.PI/180, bw=value.shape==='circle'?w:Math.abs(w*Math.cos(radians))+Math.abs(h*Math.sin(radians)), bh=value.shape==='circle'?h:Math.abs(w*Math.sin(radians))+Math.abs(h*Math.cos(radians));
+ return x+w/2-bw/2>=-1e-8&&y+h/2-bh/2>=-1e-8&&x+w/2+bw/2<=100+1e-8&&y+h/2+bh/2<=100+1e-8;
+}
 export async function handle({method,path,query=new URLSearchParams(),body={},settings={},state}) {
  if(!path.startsWith(prefix+'/')) return undefined;
  const route=path.slice(prefix.length), manage=settings.role==='organization_manage';
@@ -65,11 +96,13 @@ export async function handle({method,path,query=new URLSearchParams(),body={},se
  if(route==='/auth/me'&&method==='GET') return state.authenticated?ok(identity):error(401,'UNAUTHORIZED');
  if(!state.authenticated) return error(401,'UNAUTHORIZED');
  if(method==='GET') {
+  if(settings.dataset==='owner-dashboard') { const report=dashboardReport(route,query); if(report!==undefined)return ok(report); }
   if(route==='/license/capabilities')return ok({scope:{tenant_id:'demo',server_id:'local'},generation:'demo',server_now:now,valid_until:'2099-01-01T00:00:00Z',allowed});
   if(route==='/license/entitlements')return ok({tenant_id:'demo',server_id:'local',version:1,status:'active',entitlements:Object.fromEntries(allowed.map(key=>[key,true])),issued_at:now,expires_at:'2099-01-01T00:00:00Z'});
   if(route==='/restaurants')return ok(selected?[selected,...restaurants.filter(x=>x.id!==selected.id)]:restaurants);
   if(route.startsWith('/restaurants/')) {const match=restaurants.find(x=>route===`/restaurants/${x.id}`); if(match)return ok(match);}
   if(route==='/currencies')return ok([currency]);
+  if(route==='/inventory/documents/') { const rows=state.documents.filter(row=>(!query.get('restaurant_id')||row.restaurant_id===query.get('restaurant_id'))&&(!query.get('status')||row.status===query.get('status'))&&(!query.get('type')||row.type===query.get('type'))&&(!query.get('warehouse_id')||row.warehouse_id===query.get('warehouse_id'))); const offset=Number(query.get('offset')||0), limit=Number(query.get('limit')||50); return ok(rows.slice(offset,offset+limit)); }
   if(emptyReads.has(route) || restaurants.some(row=>route==='/restaurants/'+row.id+'/devices')) return ok([]);
   if(route==='/finance/legal-entities' || route==='/finance/expenses') return ok({items:[]});
   if(route==='/reporting/settlements') return ok({sales:[],settlements:[],pending_compensations_count:0});
@@ -83,6 +116,16 @@ export async function handle({method,path,query=new URLSearchParams(),body={},se
   if(settings.scenario==='empty' && /^\/master-data\/(?:catalog|menu|modifiers)\//.test(route) && Object.hasOwn(state.collections,route)) return ok([]);
   if(Object.hasOwn(state.collections,route)) return ok(structuredClone(state.collections[route].filter(row=>(!query.get('restaurant_id')||!row.restaurant_id||row.restaurant_id===query.get('restaurant_id'))&&(!query.get('catalog_item_id')||row.catalog_item_id===query.get('catalog_item_id')))));
   return undefined;
+ }
+ if(method==='PATCH' && route==='/master-data/floor/tables/layouts') {
+  if(!manage)return error(403,'FORBIDDEN');
+  if(!Array.isArray(body.tables)||body.tables.length===0||new Set(body.tables.map(row=>row.id)).size!==body.tables.length)return error(400,'INVALID_ARGUMENT');
+  const list=state.collections['/master-data/floor/tables'];
+  const changes=body.tables.map(change=>({change,row:list.find(row=>row.id===change.id&&row.restaurant_id===body.restaurant_id&&row.status!=='archived')}));
+  if(changes.some(({change,row})=>!row||row.cloud_version!==change.expected_version))return error(409,'FLOOR_LAYOUT_CONFLICT');
+  const fields=['x_percent','y_percent','width_percent','height_percent','shape','rotation_degrees'];
+  if(changes.some(({change})=>!validLayout(change)))return error(400,'INVALID_ARGUMENT');
+  return ok(changes.map(({change,row})=>{row.layout=Object.fromEntries(fields.map(key=>[key,change[key]]));row.cloud_version++;row.updated_at=now;return structuredClone(row);}));
  }
  if(method==='POST' && /^\/numerators\/[^/]+\/next$/.test(route)) { if(!manage)return error(403,'FORBIDDEN'); return ok({code:`LAB-${++state.sequence}`}); }
  const collection=Object.keys(state.collections).sort((a,b)=>b.length-a.length).find(key=>route===key||route.startsWith(key+'/'));

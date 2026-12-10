@@ -12,3 +12,56 @@ test('datasets deterministic, selected restaurant and license modes',async()=>{
 });
 test('menu update and restaurant scoping',async()=>{const s=createState({dataset:'minimal'});const p='/master-data/menu/items';const q=new URLSearchParams({restaurant_id:'restaurant-2'});assert.equal((await handle({method:'GET',path:'/api/v1'+p,settings,state:s,query:q})).body[0].restaurant_id,'restaurant-2');const row=(await call(s,'PATCH',p+'/menu-1',{price:0})).body;assert.equal(row.price,0);assert.equal((await call(s,'GET',p)).body.find(x=>x.id==='menu-1').price,0)});
 test('bulk menu update applies and rejects unknown catalog without partial writes',async()=>{const s=createState({dataset:'large'}),p='/master-data/menu/items/bulk-change';const good={restaurant_id:'restaurant-1',availability_json:'{}',changes:[{catalog_item_id:'item-1',price:100,status:'published'},{catalog_item_id:'item-2',price:200,status:'published'}]};assert.equal((await call(s,'POST',p,good)).body.length,2);const before=structuredClone(s.collections);assert.equal((await call(s,'POST',p,{...good,changes:[good.changes[0],{...good.changes[1],catalog_item_id:'missing'}]})).status,400);assert.deepEqual(s.collections,before)});
+
+test('inventory documents paginate and reset',async()=>{const settings={dataset:'large',role:'organization_manage'},state=createState(settings);const get=offset=>handle({method:'GET',path:'/api/v1/inventory/documents/',query:new URLSearchParams({restaurant_id:'restaurant-1',limit:'50',offset:String(offset)}),settings,state});const first=(await get(0)).body,second=(await get(50)).body;assert.equal(first.length,50);assert.equal(second.length,50);assert.equal((await get(100)).body.length,0);assert.notEqual(first[0].id,second[0].id);assert.deepEqual(createState(settings).documents,state.documents)});
+
+test('catalog-xl has linked folders and supports editing catalog and menu items',async()=>{
+ const config={dataset:'catalog-xl',role:'organization_manage'},state=createState(config);
+ const get=path=>handle({state,method:'GET',path:'/api/v1'+path,settings:config});
+ const items=(await get('/master-data/catalog/items')).body, folders=(await get('/master-data/catalog/folders')).body;
+ const tags=(await get('/master-data/catalog/tags')).body, categories=(await get('/master-data/catalog/analytics-categories')).body;
+ assert.equal(items.length,2000); assert.ok(folders.length>=30); assert.ok(folders.some(folder=>folder.parent_id));
+ const folderIds=new Set(folders.map(folder=>folder.id));
+ assert.ok(folders.every(folder=>!folder.parent_id||folderIds.has(folder.parent_id)));
+ assert.ok(items.every(item=>folderIds.has(item.folder_id)));
+ assert.ok(tags.length>0&&categories.length>0);
+ const tagIds=new Set(tags.map(tag=>tag.id)),itemIds=new Set(items.map(item=>item.id));
+ assert.ok((await get('/master-data/catalog/item-tags')).body.every(link=>tagIds.has(link.tag_id)&&itemIds.has(link.catalog_item_id)));
+ const changed=await handle({state,method:'PATCH',path:'/api/v1/master-data/catalog/items/item-1',body:{name:'Updated item'},settings:config});
+ assert.equal(changed.body.name,'Updated item'); assert.equal((await get('/master-data/catalog/items')).body[0].name,'Updated item');
+ const price=await handle({state,method:'PATCH',path:'/api/v1/master-data/menu/items/menu-1',body:{price:55000},settings:config});
+ assert.equal(price.body.price,55000); assert.equal((await get('/master-data/menu/items')).body[0].price,55000);
+ assert.equal(createState(config).collections['/master-data/menu/items'][0].price,45000);
+});
+
+test('floor plans provide unplaced tables and atomically save layouts',async()=>{
+ const settings={dataset:'floor-plan',role:'organization_manage'},state=createState(settings);
+ const get=path=>handle({state,method:'GET',path:'/api/v1'+path,query:new URLSearchParams({restaurant_id:'restaurant-1'}),settings});
+ const plans=(await get('/master-data/floor/floor-plans')).body, sections=(await get('/master-data/restaurant-sections')).body, tables=(await get('/master-data/floor/tables')).body;
+ assert.equal(plans.length,6); assert.ok(plans.every(plan=>plan.section_ids.every(id=>sections.some(section=>section.id===id&&section.floor_plan_id===plan.id))));
+ const unplaced=tables.filter(table=>table.floor_plan_id===plans[0].id&&table.layout===null); assert.ok(unplaced.length>=2);
+ const layout={x_percent:'20',y_percent:'20',width_percent:'15',height_percent:'10',shape:'rectangle',rotation_degrees:90};
+ const save=changes=>handle({state,method:'PATCH',path:'/api/v1/master-data/floor/tables/layouts',body:{restaurant_id:'restaurant-1',tables:changes},settings});
+ const first={id:unplaced[0].id,...layout,expected_version:unplaced[0].cloud_version};
+ assert.equal((await save([{...first,rotation_degrees:400}])).status,400);
+ const changed=await save([first]); assert.deepEqual(changed.body[0].layout,layout); assert.equal(changed.body[0].cloud_version,2);
+ assert.deepEqual((await get('/master-data/floor/tables')).body.find(t=>t.id===first.id).layout,layout);
+ const second={id:unplaced[1].id,...layout,expected_version:unplaced[1].cloud_version};
+ assert.equal((await save([first,second])).status,409); assert.equal((await get('/master-data/floor/tables')).body.find(t=>t.id===second.id).layout,null);
+ assert.equal(createState(settings).collections['/master-data/floor/tables'][0].layout,null);
+});
+
+test('dashboard analytics honor scope and agree on sales totals',async()=>{
+ const settings={dataset:'owner-dashboard',role:'organization_manage'},state=createState(settings);
+ const get=(path,params={})=>handle({state,method:'GET',path:'/api/v1/reporting/'+path,settings,query:new URLSearchParams({restaurant_id:'restaurant-1',business_date_from:'2026-10-28',business_date_to:'2026-10-30',...params})});
+ const overview=(await get('sales-overview')).body, categories=(await get('sales-breakdown/categories')).body, items=(await get('sales-breakdown/items')).body, hours=(await get('sales-hourly')).body, settlements=(await get('settlements')).body;
+ const total=Number(overview.totals[0].gross_minor);
+ assert.ok(total>0); assert.equal(categories.reduce((s,x)=>s+x.revenue_minor,0),total); assert.equal(items.reduce((s,x)=>s+x.revenue_minor,0),total); assert.equal(hours.reduce((s,x)=>s+x.total_revenue_minor,0),total); assert.equal(settlements.sales[0].gross_minor,total); assert.equal(settlements.settlements.reduce((s,x)=>s+x.net_minor,0),total); assert.equal(overview.daily.reduce((s,x)=>s+Number(x.gross_minor),0),total);
+ assert.deepEqual((await get('sales-overview',{sales_point_id:'other'})).body.totals,[]); assert.deepEqual((await get('sales-overview',{currency_code:'USD'})).body.totals,[]);
+ assert.ok((await get('cash-session-summary')).body.length); assert.ok((await get('provider-commissions')).body.length);
+ assert.notEqual(Number((await get('sales-overview',{restaurant_id:'restaurant-2'})).body.totals[0].gross_minor),total);
+ assert.ok(Number((await get('sales-overview',{business_date_from:'2026-10-29'})).body.totals[0].gross_minor)<total);
+ for(const path of ['sales-breakdown/categories','sales-breakdown/items','sales-hourly','cash-session-summary','provider-commissions']) assert.deepEqual((await get(path,{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body,[]);
+ assert.deepEqual((await get('sales-overview',{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body.totals,[]);
+ assert.deepEqual((await get('settlements',{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body.sales,[]);
+});

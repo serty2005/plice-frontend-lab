@@ -22,6 +22,9 @@ export const datasets = {
   standard: 'Standard',
   large: 'Large',
   stress: 'Stress',
+  'catalog-xl': 'Catalog XL',
+  'floor-plan': 'Floor plans',
+  'owner-dashboard': 'Owner dashboard',
   edge: 'Edge cases',
   partial: 'Partial coverage',
 } as const;
