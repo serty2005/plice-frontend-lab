@@ -118,11 +118,13 @@ function buildLicenseQueue() {
     return row;
   });
   // The PLATFORM-07 queue links each row to its deployment card, so the same dataset
-  // must serve the card endpoints. Each card's license is the shared queue entry, so a
-  // decision taken on the queue is reflected when the card is opened afterwards.
+  // must serve the card endpoints. The card's license and its request list are the very
+  // objects the queue holds (not separate synthetic copies), so a decision taken on the
+  // queue is reflected — same id, new status/decision/version — when the card is opened.
   const cards = deployments.map((d, i) => {
     const card = buildDeploymentCard({ org: d.org, dep: d.dep, host: id('019a7207', i + 1), name: d.name });
     card.license = licenses.get(`${d.org}/${d.dep}`);
+    card.requests = requests.filter((row) => row.organization_id === d.org && row.deployment_id === d.dep);
     return card;
   });
   return { deployments, licenses, requests, byId: new Map(requests.map((row) => [row.request_id, row])), byKey: new Map(), cards };
@@ -152,8 +154,6 @@ function decideRequest(path, body, queue) {
     request.approved_entitlements = { ...input.entitlements };
     if (input.issued_at) request.approved_issued_at = input.issued_at;
     if (input.expires_at) request.approved_expires_at = input.expires_at;
-    request.license_version = request.version;
-    request.operation_id = id('019a7588', request.version);
     const license = queue.licenses.get(`${request.organization_id}/${request.deployment_id}`);
     if (license) {
       license.desired = {
@@ -167,6 +167,10 @@ function decideRequest(path, body, queue) {
       license.observed_status = 'active';
       license.reconciled = true;
     }
+    // The decision reports the license version it produced: a correct server bumps the
+    // deployment's desired_version by exactly one per approval and stamps that number.
+    request.license_version = license ? license.desired_version : request.version;
+    request.operation_id = id('019a7588', request.version);
   }
   queue.byKey.set(input.idempotency_key, { fingerprint: fp, request: structuredClone(request) });
   return { status: 200, body: { request: structuredClone(request) } };

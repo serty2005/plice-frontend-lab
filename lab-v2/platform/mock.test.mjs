@@ -151,7 +151,7 @@ test('license queue lists requests, decides once and refuses stale versions', as
   assert.equal(first.status, 200);
   assert.equal(first.body.request.status, 'approved');
   assert.equal(first.body.request.version, pending.version + 1);
-  assert.equal(first.body.request.license_version, pending.version + 1);
+  assert.equal(first.body.request.license_version, snapshot.desired_version + 1);
 
   // An identical replay is the safe retry the idempotency key promises.
   const replay = await decision('approved', key, pending.version, { entitlements, issued_at: snapshot.desired.issued_at, expires_at: snapshot.desired.expires_at });
@@ -216,4 +216,71 @@ test('license queue opens the deployment card it links to', async () => {
     assert.ok(scopedRequests.body.requests.every((row) => row.deployment_id === dep));
   }
   assert.equal(seen.size, 4);
+});
+
+test('a decision taken in the queue is visible on the deployment card', async () => {
+  const settings = { dataset: 'platform-licenses', role: 'admin' }, state = createState(settings);
+  const get = async (path) => handle({ method: 'GET', path, settings, state });
+  const post = (path, body) => handle({ method: 'POST', path, body, settings, state });
+
+  const pending = (await get('/platform/licenses/v1/requests')).body.requests.find((row) => row.status === 'pending');
+  assert.ok(pending);
+  const org = pending.organization_id, dep = pending.deployment_id;
+
+  // The same request id appears in the deployment-scoped list, still pending.
+  const before = (await get(`/platform/licenses/v1/organizations/${org}/deployments/${dep}/requests`)).body.requests.find((row) => row.request_id === pending.request_id);
+  assert.ok(before && before.status === 'pending');
+
+  const decided = await post(`/platform/licenses/v1/requests/${pending.request_id}/decision`, { decision: 'approved', reason: 'Reviewed for the exercise', expected_version: pending.version, idempotency_key: '019a740a-0000-7000-8000-000000000001', entitlements: pending.entitlements });
+  assert.equal(decided.status, 200);
+
+  // Opening the card afterwards shows that very request with the new status and version.
+  const after = (await get(`/platform/licenses/v1/organizations/${org}/deployments/${dep}/requests`)).body.requests.find((row) => row.request_id === pending.request_id);
+  assert.ok(after);
+  assert.equal(after.status, 'approved');
+  assert.equal(after.version, pending.version + 1);
+  assert.equal(after.decision_reason, 'Reviewed for the exercise');
+});
+
+test('approval bumps the license version by one and the decision records it; a rejection does not', async () => {
+  const settings = { dataset: 'platform-licenses', role: 'admin' }, state = createState(settings);
+  const get = async (path) => handle({ method: 'GET', path, settings, state });
+  const post = (path, body) => handle({ method: 'POST', path, body, settings, state });
+  const requests = (await get('/platform/licenses/v1/requests')).body.requests;
+
+  // A deployment with at least two pending requests and a further one to reject.
+  const byDep = new Map();
+  for (const row of requests) {
+    const list = byDep.get(row.deployment_id) ?? [];
+    list.push(row);
+    byDep.set(row.deployment_id, list);
+  }
+  let target;
+  for (const [, list] of byDep) {
+    if (list.filter((r) => r.status === 'pending').length >= 3) { target = list; break; }
+  }
+  assert.ok(target, 'dataset must provide three pending requests on one deployment');
+  const pendings = target.filter((r) => r.status === 'pending');
+  const { organization_id: org, deployment_id: dep } = pendings[0];
+  const licenseVersion = async () => (await get(`/platform/licenses/v1/organizations/${org}/deployments/${dep}/license`)).body.desired_version;
+
+  let n = 0;
+  const decide = (request, decision) => post(`/platform/licenses/v1/requests/${request.request_id}/decision`, { decision, reason: 'Reviewed for the exercise', expected_version: request.version, idempotency_key: `019a740b-0000-7000-8000-${String(++n).padStart(12, '0')}`, entitlements: request.entitlements });
+
+  const start = await licenseVersion();
+  const firstApprove = await decide(pendings[0], 'approved');
+  assert.equal(firstApprove.status, 200);
+  assert.equal(await licenseVersion(), start + 1);
+  assert.equal(firstApprove.body.request.license_version, start + 1);
+
+  const secondApprove = await decide(pendings[1], 'approved');
+  assert.equal(secondApprove.status, 200);
+  assert.equal(await licenseVersion(), start + 2);
+  assert.equal(secondApprove.body.request.license_version, start + 2);
+
+  const reject = await decide(pendings[2], 'rejected');
+  assert.equal(reject.status, 200);
+  assert.equal(reject.body.request.status, 'rejected');
+  assert.equal(await licenseVersion(), start + 2);
+  assert.equal(reject.body.request.license_version, undefined);
 });
