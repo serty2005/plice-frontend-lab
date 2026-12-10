@@ -332,4 +332,19 @@ export const launches: Launch[] = [
     steps: ['Open the organization registry and search for a name.', 'Move through the registry pages.', 'Open monitoring and move through the incident pages.'],
     codeEntry: ['platform-ui-g/src/features/organizations/OrganizationsRegistry.tsx', 'platform-ui-g/src/features/monitoring/MonitoringPage.tsx'],
   },
+  {
+    id: 'PLATFORM-05',
+    workspace: 'platform',
+    title: 'Operations feed and workflow dispatch',
+    area: 'operations',
+    preset: { start: '/platform-operations', role: 'admin', dataset: 'platform-operations', viewport: 'full' },
+    steps: [
+      'Open the operations feed and read the workflow, callback status, source time and freshness across the pages.',
+      'Filter by a workflow and a callback status, then clear the filter and page back and forth.',
+      'Select an event to open its attempt, read the native confirmation and reconciliation, and return to the feed.',
+      'Choose a workflow in the dispatch panel, review it, submit, and reload the receipt; submit the same intent again.',
+    ],
+    codeEntry: ['platform-ui-g/src/features/operations/PlatformOperationsPage.tsx', 'platform-ui-g/src/features/operations/eventFeedApi.ts', 'platform-ui-g/src/features/operations/WorkflowDispatchPanel.tsx'],
+    notes: 'Training exercise with synthetic records; do not infer production status.',
+  },
 ];

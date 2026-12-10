@@ -26,6 +26,7 @@ export const datasets = {
   'floor-plan': 'Floor plans',
   'owner-dashboard': 'Owner dashboard',
   'platform-xl': 'Platform XL',
+  'platform-operations': 'Platform operations',
   edge: 'Edge cases',
   partial: 'Partial coverage',
 } as const;

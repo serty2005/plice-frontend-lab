@@ -45,6 +45,31 @@ test('Platform Monitoring pages, reports a load error, and recovers on refresh',
 });
 
 const edgeApi = (id: string, path: string) => `http://${id}.localhost:${port + 2}/api/v1${path}`;
+const platformApi = (id: string, path: string) => `http://${id}.localhost:${port + 3}${path}`;
+
+test('Platform operations feed renders and dispatch is idempotent for one intent', async ({ page, request }) => {
+  const id = await open(page, request, 'platform', '/platform-operations', { role: 'admin', dataset: 'platform-operations' });
+  const frameRows = page.locator('.operations-event-table tbody tr');
+  await expect(frameRows).toHaveCount(25);
+  await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await expect(frameRows).toHaveCount(23);
+
+  const catalog = await (await request.get(platformApi(id, '/platform/operations/v1/workflows'))).json();
+  expect(catalog.workflows.length).toBe(8);
+  expect(catalog.dispatch_enabled).toBe(true);
+  const dispatch = (key: string) => request.post(platformApi(id, `/platform/operations/v1/workflows/${catalog.workflows[0]}/runs`), {
+    data: { idempotency_key: key, scope: 'platform', expected_revision: catalog.definition_sha },
+  });
+  const first = await dispatch('019a70cc-0000-7000-8000-0000000000aa');
+  expect(first.status()).toBe(202);
+  const firstReceipt = await first.json();
+  expect(firstReceipt.dispatch_state).toBe('acknowledged');
+  const repeat = await dispatch('019a70cc-0000-7000-8000-0000000000aa');
+  expect(repeat.status()).toBe(200);
+  expect((await repeat.json()).operation_id).toBe(firstReceipt.operation_id);
+  const stored = await (await request.get(platformApi(id, `/platform/operations/v1/workflow-runs/${firstReceipt.operation_id}`))).json();
+  expect(stored.operation_id).toBe(firstReceipt.operation_id);
+});
 
 test('Edge POS and KDS launches load with their presets', async ({ page }) => {
   await page.goto('/?area=edge');
