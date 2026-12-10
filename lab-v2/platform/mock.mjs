@@ -30,11 +30,53 @@ function observation(checkedMs) {
   return { confirmation: 'confirmed', status: 'succeeded', reason: '', checked_at: stamp(checkedMs), started_at: stamp(checkedMs - 5000), finished_at: stamp(checkedMs) };
 }
 
+const LICENSE_MODULES = ['cloud-subscription', 'table-mode', 'kitchen-mode', 'waiter-space', 'telegram-worker', 'ticket-mode', 'guests', 'delivery'];
+
+function buildDeployment() {
+  const org = id('019a7006', 1), dep = id('019a7106', 1), host = id('019a7206', 1), base = Date.now();
+  const ago = (ms) => stamp(base - ms), ahead = (ms) => stamp(base + ms), DAY = 86_400_000;
+  const name = 'Harbor Line Flagship';
+  const deployments = [{ deployment_id: dep, display_name: name, deployment_class: 'standard', lifecycle_state: 'active', country_code: 'ID', public_fqdn: 'harbor-line.example.test' }];
+  const stage = (kind, code, ms) => ({ stage: kind, status: 'complete', evidence_code: code, observed_at: ago(ms) });
+  const stages = [stage('organization', 'organization.ready', 9e6), stage('deployment', 'deployment.ready', 8e6), stage('host_bootstrap', 'host.ready', 7e6), stage('agent_enrollment', 'agent.enrolled', 6e6), stage('release', 'release.installed', 5e6), stage('license', 'license.active', 4e6), stage('ingress', 'ingress.reachable', 3e6), stage('backup', 'backup.recent', 2e6), stage('ready', 'ready.ok', 1e6)];
+  const projection = { organization_id: org, organization_stage: stage('organization', 'organization.ready', 9e6), deployments: [{ deployment_id: dep, display_name: name, host_id: host, ready: true, cloud_access_ready: true, stages }] };
+  const entitlements = Object.fromEntries(LICENSE_MODULES.map((module, i) => [module, i % 3 !== 2]));
+  const license = { configured: true, desired: { status: 'active', entitlements, issued_at: ago(60 * DAY), expires_at: ahead(120 * DAY) }, desired_version: 3, observed_version: 3, observed_status: 'active', reconciled: true };
+  const NODE_TYPES = ['pos-terminal', 'kitchen-display', 'receipt-printer', 'customer-display', 'waiter-tablet'];
+  const HEALTH = ['healthy', 'stale', 'unknown'], LIFECYCLE = ['active', 'active', 'active', 'retired'];
+  const nodes = Array.from({ length: 24 }, (_, i) => ({
+    external_node_id: `node-${String(i + 1).padStart(4, '0')}`, display_name: `${NODE_TYPES[i % NODE_TYPES.length]} ${String(i + 1).padStart(2, '0')}`,
+    node_type: NODE_TYPES[i % NODE_TYPES.length], lifecycle_state: LIFECYCLE[i % LIFECYCLE.length], last_seen_at: i % 5 === 0 ? null : ago(i * 60_000),
+    reported_edge_version: `2.4.${i % 7}`, sync_health: HEALTH[i % HEALTH.length], paired: i % 4 !== 0, observed_at: ago(i * 1000),
+  }));
+  const OP_TYPES = ['deployment.restart', 'deployment.backup.create', 'deployment.backup.verify', 'host.reconcile', 'deployment.credentials.rotate', 'deployment.diagnostics.collect'];
+  const OP_STATUS = ['succeeded', 'running', 'queued', 'failed', 'blocked'];
+  const operations = Array.from({ length: 36 }, (_, i) => {
+    const status = OP_STATUS[i % OP_STATUS.length], created = (36 - i) * 3_600_000;
+    return {
+      operation_id: id('019a7306', i + 1), operation_type: OP_TYPES[i % OP_TYPES.length], status, created_at: ago(created), updated_at: ago(created - 1000),
+      deployment_id: dep, ...(i % 3 === 0 ? { host_id: host } : {}), target_type: 'deployment',
+      ...(status === 'failed' || status === 'blocked' ? { error_code: 'OPERATION_FAILED', finished_at: ago(created - 2000) } : status === 'succeeded' ? { finished_at: ago(created - 2000) } : {}),
+      actor: i % 2 ? { kind: 'system' } : { kind: 'user', email: 'operator@example.test' },
+    };
+  });
+  const REQ_STATUS = ['pending', 'approved', 'rejected'];
+  const requests = Array.from({ length: 6 }, (_, i) => {
+    const status = REQ_STATUS[i % REQ_STATUS.length];
+    const row = { request_id: id('019a7406', i + 1), organization_id: org, deployment_id: dep, deployment_name: name, status, version: i + 1, entitlements, comment: `License request ${i + 1}`, created_by: 'operator@example.test', created_at: ago((6 - i) * DAY) };
+    if (status !== 'pending') { row.decision_reason = status === 'approved' ? 'Approved' : 'Declined'; row.decided_by = 'platform@example.test'; row.decided_at = ago((6 - i) * DAY - 3_600_000); }
+    if (status === 'approved') { row.approved_entitlements = entitlements; row.approved_issued_at = ago(DAY); row.approved_expires_at = ahead(180 * DAY); row.license_version = i + 1; row.operation_id = id('019a7506', i + 1); }
+    return row;
+  });
+  return { org, dep, deployments, projection, license, nodes, operations, requests };
+}
+
 export function createState(settings = {}) {
   const count = ({ empty: 0, minimal: 1, large: 30, stress: 150, partial: 3, 'platform-xl': 500 })[settings.dataset] ?? 1;
   return {
     organizations: Array.from({ length: count }, (_, i) => ({ organization_id: id('019a7000', i + 19), display_name: settings.dataset === 'platform-xl' ? `${['Кофейня Север', 'Bistro Meridian', 'Семейный ресторан Уют', 'The Long Table Kitchen and Bakery'][i % 4]} ${String(i + 1).padStart(3, '0')}` : i ? `Example restaurant ${i + 1}` : 'Example restaurant', slug: `example-restaurant-${i + 1}`, status: 'active' })),
     operations: settings.dataset === 'platform-operations' ? buildOperations(Date.now()) : null,
+    deployment: settings.dataset === 'platform-deployment' ? buildDeployment() : null,
   };
 }
 function page(rows, query, scoped = false) {
@@ -160,6 +202,17 @@ export async function handle({ method, path, body: requestBody, query = new URLS
           const receipt = ops.byOp.get(decodeURIComponent(run[1]));
           return receipt ? { status: 200, body: structuredClone(receipt) } : { status: 404, body: { error_code: 'NOT_FOUND' } };
         }
+      }
+      const dep = state.deployment;
+      if (dep) {
+        const decode = decodeURIComponent;
+        let m;
+        if ((m = /^\/platform\/deployments\/v1\/organizations\/([^/]+)\/deployments$/.exec(path)) && decode(m[1]) === dep.org) return { status: 200, body: { deployments: structuredClone(dep.deployments) } };
+        if ((m = /^\/platform\/implementation\/v1\/organizations\/([^/]+)\/projection$/.exec(path)) && decode(m[1]) === dep.org) return { status: 200, body: structuredClone(dep.projection) };
+        if ((m = /^\/platform\/fleet\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/nodes$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: { nodes: structuredClone(dep.nodes) } };
+        if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/license$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: structuredClone(dep.license) };
+        if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/requests$/.exec(path)) && decode(m[1]) === dep.org && decode(m[2]) === dep.dep) return { status: 200, body: { requests: structuredClone(dep.requests) } };
+        if ((m = /^\/platform\/operations\/v1\/organizations\/([^/]+)\/operations$/.exec(path)) && decode(m[1]) === dep.org) return { status: 200, body: { operations: structuredClone(dep.operations) } };
       }
       const match = /^\/platform\/organizations\/v1\/organizations\/([^/]+)$/.exec(path);
       if (!match || settings.dataset !== 'platform-xl') return undefined;

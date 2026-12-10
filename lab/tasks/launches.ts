@@ -347,4 +347,19 @@ export const launches: Launch[] = [
     codeEntry: ['platform-ui-g/src/features/operations/PlatformOperationsPage.tsx', 'platform-ui-g/src/features/operations/eventFeedApi.ts', 'platform-ui-g/src/features/operations/WorkflowDispatchPanel.tsx'],
     notes: 'Training exercise with synthetic records; do not infer production status.',
   },
+  {
+    id: 'PLATFORM-06',
+    workspace: 'platform',
+    title: 'Deployment detail card',
+    area: 'deployments',
+    preset: { start: '/organizations/019a7006-0000-7000-8000-000000000001/deployments/019a7106-0000-7000-8000-000000000001', role: 'admin', dataset: 'platform-deployment', viewport: 'full' },
+    steps: [
+      'Open the deployment card and read the implementation progress and overview.',
+      'Open the license tab and read the desired entitlements, versions and reconciliation state.',
+      'Open the devices tab and page through the nodes, reading type, lifecycle, sync health and last contact.',
+      'Open the operations tab and read the operation type, status, actor and time across the entries.',
+    ],
+    codeEntry: ['platform-ui-g/src/features/deployments/DeploymentDetailPage.tsx', 'platform-ui-g/src/features/licenses/DeploymentLicense.tsx', 'platform-ui-g/src/features/fleet/DeploymentFleet.tsx'],
+    notes: 'Training exercise with synthetic records; do not infer production status.',
+  },
 ];

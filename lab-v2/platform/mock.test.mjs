@@ -82,3 +82,45 @@ test('operations feed pages, resolves a selected attempt and dispatches a workfl
   const readOnly = await handle({ method: 'POST', path: `/platform/operations/v1/workflows/${catalog.workflows[0]}/runs`, body: { idempotency_key: key, scope: 'platform', expected_revision: catalog.definition_sha }, settings: { dataset: 'large' }, state: createState({ dataset: 'large' }) });
   assert.equal(readOnly.status, 403);
 });
+
+test('deployment detail serves projection, license, fleet, operations and requests', async () => {
+  const settings = { dataset: 'platform-deployment', role: 'admin' }, state = createState(settings);
+  const org = '019a7006-0000-7000-8000-000000000001', dep = '019a7106-0000-7000-8000-000000000001';
+  const get = async (path) => handle({ method: 'GET', path, settings, state });
+
+  const list = (await get(`/platform/deployments/v1/organizations/${org}/deployments`)).body;
+  assert.equal(list.deployments.length, 1);
+  assert.equal(list.deployments[0].deployment_id, dep);
+
+  const projection = (await get(`/platform/implementation/v1/organizations/${org}/projection`)).body;
+  assert.equal(projection.organization_id, org);
+  const deployment = projection.deployments.find((row) => row.deployment_id === dep);
+  assert.ok(deployment.ready && deployment.cloud_access_ready);
+  assert.ok(deployment.stages.every((stage) => stage.status === 'complete'));
+
+  const license = (await get(`/platform/licenses/v1/organizations/${org}/deployments/${dep}/license`)).body;
+  assert.ok(license.configured && license.reconciled);
+  assert.equal(license.desired.status, 'active');
+  assert.equal(license.desired_version, license.observed_version);
+  assert.ok(Date.parse(license.desired.expires_at) > Date.parse(license.desired.issued_at));
+
+  const nodes = (await get(`/platform/fleet/v1/organizations/${org}/deployments/${dep}/nodes`)).body.nodes;
+  assert.equal(nodes.length, 24);
+  assert.equal(new Set(nodes.map((node) => node.external_node_id)).size, 24);
+  assert.ok(new Set(nodes.map((node) => node.node_type)).size > 1);
+  assert.ok(new Set(nodes.map((node) => node.sync_health)).size > 1);
+  assert.ok(nodes.some((node) => node.last_seen_at === null) && nodes.some((node) => node.last_seen_at));
+
+  const operations = (await get(`/platform/operations/v1/organizations/${org}/operations`)).body.operations;
+  assert.ok(operations.length >= 24);
+  assert.ok(operations.every((item) => item.deployment_id === dep));
+  assert.ok(new Set(operations.map((item) => item.status)).size > 1);
+
+  const requests = (await get(`/platform/licenses/v1/organizations/${org}/deployments/${dep}/requests`)).body.requests;
+  assert.ok(requests.length > 0);
+  assert.ok(new Set(requests.map((item) => item.status)).size > 1);
+  assert.ok(requests.every((item) => item.deployment_id === dep && item.version > 0));
+
+  const foreign = (await get(`/platform/fleet/v1/organizations/${org}/deployments/019a7106-0000-7000-8000-000000000999/nodes`));
+  assert.equal(foreign, undefined);
+});

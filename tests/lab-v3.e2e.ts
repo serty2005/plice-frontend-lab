@@ -71,6 +71,24 @@ test('Platform operations feed renders and dispatch is idempotent for one intent
   expect(stored.operation_id).toBe(firstReceipt.operation_id);
 });
 
+test('Platform deployment card renders overview, devices and operations tabs', async ({ page, request }) => {
+  const org = '019a7006-0000-7000-8000-000000000001', dep = '019a7106-0000-7000-8000-000000000001';
+  await open(page, request, 'platform', `/organizations/${org}/deployments/${dep}`, { role: 'admin', dataset: 'platform-deployment' });
+  await expect(page.getByRole('heading', { level: 1, name: 'Harbor Line Flagship' })).toBeVisible();
+
+  await page.locator('#server-tab-devices').click();
+  const nodeRows = page.locator('#server-panel-devices .data-table tbody tr');
+  await expect(nodeRows).toHaveCount(24);
+
+  await page.locator('#server-tab-operations').click();
+  const operationRows = page.locator('#server-panel-operations .operations-table tbody tr');
+  await expect(operationRows.first()).toBeVisible();
+  const total = await operationRows.count();
+  expect(total).toBeGreaterThanOrEqual(24);
+  await page.locator('#server-panel-operations .filter-chip').last().click();
+  expect(await operationRows.count()).toBeLessThan(total);
+});
+
 test('Edge POS and KDS launches load with their presets', async ({ page }) => {
   await page.goto('/?area=edge');
   await page.getByText('Launch catalog', { exact: true }).click();

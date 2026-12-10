@@ -27,6 +27,7 @@ export const datasets = {
   'owner-dashboard': 'Owner dashboard',
   'platform-xl': 'Platform XL',
   'platform-operations': 'Platform operations',
+  'platform-deployment': 'Platform deployment detail',
   edge: 'Edge cases',
   partial: 'Partial coverage',
 } as const;
