@@ -305,7 +305,7 @@ export const launches: Launch[] = [
         'Keyboard dismissal, Tab order and Escape must behave on the narrow layout.',
       ],
       current:
-        'Observed in Chromium at 360×640 with the close dialog open: the amount field sits at y≈113 (height 52), the confirm button at y≈234 (height 64), and the on-screen keyboard panel occupies the lower band y≈384–628 (height 244). Measured keyboardOverlapsConfirm = FALSE — at this size the keyboard does not cover the confirm button or the actual-cash field. The variance-reason field appears once the entered amount differs from the expected 5000.',
+        'Observed in Chromium at 360×640: the initial amount field was at y=113–165, the confirm button at y=234–298 and the keyboard started at y=306. Entering actual cash 1 produced variance 1 and revealed the reason field; Tab moved focus into it. After Tab the keyboard started at y=288, geometrically overlapping the bottom 10 px of the confirm button, while the amount field had scrolled above the viewport.',
       expected:
         'The reconciliation form is completable end-to-end on the phone viewport: the operator can enter the amount, supply a variance reason when required, and reach and press confirm, with no field obscured by the keyboard.',
       criteria: [
@@ -340,7 +340,7 @@ export const launches: Launch[] = [
         'Rapid back-and-forth switching multiplies the request count.',
       ],
       current:
-        'Observed in Chromium (request log): over 4 hall-switch cycles the floor issued 10 × `GET /tables` and 10 × `GET /orders/active` — a fresh fetch of both on every hall switch, with no reuse of data already loaded for a hall. Table statuses rendered correctly throughout.',
+        'Observed in Chromium (request log): the initial floor load and three hall changes produced four `GET /tables` and four `GET /orders/active` requests, alternating in pairs. Returning to the first hall and switching to the terrace again each triggered both requests.',
       expected:
         'Switching to a hall whose data is already loaded and unchanged should not pay for a full refetch each time; the floor stays responsive and the request count does not grow linearly with idle back-and-forth switching.',
       criteria: [
@@ -375,7 +375,7 @@ export const launches: Launch[] = [
         'The queue must stay correct and readable while events arrive.',
       ],
       current:
-        'Observed in Chromium (request log), classic Kitchen mode reached as Manager: `GET /kitchen/order-queue` went from 2 to 14 calls — about 12 refetches over ~6s (~2/s) — tracking the incoming event rate, because every invalidate triggers a full queue refetch.',
+        'Observed in Chromium (request log), classic Kitchen mode reached as Manager: over five seconds the browser recorded 11 queue requests. A DOM observer recorded ten transitions from five order cards to a skeleton and back; each skeleton lasted approximately 5–8 ms. With an additional 200 ms diagnostic network delay, the skeleton was captured in a screenshot. Visible flicker at the default latency was not established.',
       expected:
         'The queue stays current under the event stream without refetching the entire queue on every single event; refetching is bounded to what actually changes or coalesced across bursts.',
       criteria: [
@@ -410,7 +410,7 @@ export const launches: Launch[] = [
         'All entries show their Cloud confirmation state ("Confirmed by Cloud / sent").',
       ],
       current:
-        'Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector spans the full 220-item catalog.',
+        'Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector contains 220 catalog items. Selecting item 5, entering a reason and clicking Send change produced no stop-list update request in this browser run; completing a stop/resume round-trip was not verified.',
       expected:
         'An operator can locate an item to stop, see at a glance which entries are full stops versus limited, and reliably return an item to sale, with the selector and current list staying consistent after each change — all without undue friction at this catalog and list size.',
       criteria: [
@@ -445,7 +445,7 @@ export const launches: Launch[] = [
         'Whether switching halls should preserve or legitimately clear the active order.',
       ],
       current:
-        'Observed in Chromium: with order A1 selected the header read "A1 #lab-orde…"; after tapping the Terrace hall chip the header changed to "No order selected" (orderResetOnHallSwitch = TRUE) and the A1 tile was no longer marked active. The selection is cleared by the hall switch rather than being retained.',
+        'Observed in Chromium: with order A1 selected the header read "A1 #lab-orde…"; after tapping the Terrace hall chip the header changed to "No order selected" (orderResetOnHallSwitch = TRUE) and the A1 tile was no longer marked active. The selection is cleared by the hall switch rather than being retained. The UI also displayed a failure to read order pricing for this fixture.',
       expected:
         'Switching halls keeps the waiter oriented: either the active order is preserved when returning to its hall, or the clearing is intentional and clearly communicated so the waiter is not silently dropped out of the order they were working.',
       criteria: [
