@@ -42,10 +42,11 @@ describe('launch catalog', () => {
 
   it('adds the Edge POS and KDS launches', () => {
     const edge = new Map(launches.filter(launch => launch.workspace === 'edge').map(launch => [launch.id, launch]));
-    for (const id of ['EDGE-07', 'EDGE-08', 'EDGE-09', 'EDGE-10']) expect(edge.has(id)).toBe(true);
+    for (const id of ['EDGE-07', 'EDGE-08', 'EDGE-10']) expect(edge.has(id)).toBe(true);
     expect(edge.get('EDGE-07')?.area).toBe('kitchen');
     expect(edge.get('EDGE-08')?.area).toBe('kitchen');
-    expect(edge.get('EDGE-09')?.area).toBe('shift');
+    expect(edge.has('EDGE-05')).toBe(false);
+    expect(edge.has('EDGE-09')).toBe(false);
     expect(edge.get('EDGE-10')?.preset.start).toBe('/mobile/waiter');
   });
 
@@ -79,6 +80,25 @@ describe('launch catalog', () => {
     expect(byId.get('CLOUD-09')?.preset.dataset).toBe('floor-plan');
     for (const removed of ['CLOUD-01', 'CLOUD-03', 'CLOUD-04', 'CLOUD-05', 'CLOUD-06', 'CLOUD-08', 'CLOUD-10']) {
       expect(byId.has(removed), `${removed} removed`).toBe(false);
+    }
+  });
+
+  it('gives every Edge launch a well-formed brief', () => {
+    const edge = launches.filter(launch => launch.workspace === 'edge');
+    expect(edge.length).toBeGreaterThan(0);
+    for (const launch of edge) {
+      const brief = launch.brief;
+      expect(brief, `${launch.id} has no brief`).toBeDefined();
+      if (!brief) continue;
+      expect(brief.problem.length, `${launch.id} problem`).toBeGreaterThan(0);
+      expect(brief.data.length, `${launch.id} data`).toBeGreaterThan(0);
+      expect(brief.current.length, `${launch.id} current`).toBeGreaterThan(0);
+      expect(brief.expected.length, `${launch.id} expected`).toBeGreaterThan(0);
+      expect(brief.edgeCases.length, `${launch.id} edgeCases`).toBeGreaterThan(0);
+      expect(brief.criteria.length, `${launch.id} criteria`).toBeGreaterThan(0);
+      // The action sequence stays in `steps`; the brief supplies the other six
+      // owner-required components. A brief never leaks the top-level answer shape.
+      expect((launch as Record<string, unknown>).expected).toBeUndefined();
     }
   });
 });

@@ -198,6 +198,14 @@ function App() {
           {launch.problem && <p className="lab-launch-problem">{launch.problem}</p>}
           {launch.inputs?.length ? <><p className="lab-launch-code">Inputs:</p>
             <ul className="lab-launch-entry">{launch.inputs.map(item => <li key={item}>{item}</li>)}</ul></> : null}
+          {launch.brief && <dl className="lab-launch-brief">
+            <dt>Problem</dt><dd>{launch.brief.problem}</dd>
+            <dt>Input data</dt><dd>{launch.brief.data}</dd>
+            <dt>Edge cases</dt><dd><ul>{launch.brief.edgeCases.map(edge => <li key={edge}>{edge}</li>)}</ul></dd>
+            <dt>Current behaviour (observed)</dt><dd>{launch.brief.current}</dd>
+            <dt>Expected behaviour</dt><dd>{launch.brief.expected}</dd>
+            <dt>Improvement criteria</dt><dd><ul>{launch.brief.criteria.map(item => <li key={item}>{item}</li>)}</ul></dd>
+          </dl>}
           <p className="lab-launch-code">Actions:</p>
           <ol>{launch.steps.map(step => <li key={step}>{step}</li>)}</ol>
           {launch.edgeCases?.length ? <><p className="lab-launch-code">Edge cases:</p>

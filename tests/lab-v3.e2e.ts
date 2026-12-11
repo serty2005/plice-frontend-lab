@@ -113,10 +113,9 @@ test('Edge POS and KDS launches load with their presets', async ({ page }) => {
   await page.goto('/?area=edge');
   await page.getByText('Launch catalog', { exact: true }).click();
   const expected: Record<string, Record<string, string>> = {
-    'EDGE-07': { exercise: 'EDGE-07', role: 'kitchen', start: '/', viewport: 'touch', events: '120' },
+    'EDGE-07': { exercise: 'EDGE-07', role: 'manager', start: '/', viewport: 'touch', events: '120' },
     'EDGE-08': { exercise: 'EDGE-08', role: 'manager', start: '/', viewport: 'touch', dataset: 'large' },
-    'EDGE-09': { exercise: 'EDGE-09', role: 'manager', start: '/', viewport: 'terminal' },
-    'EDGE-10': { exercise: 'EDGE-10', role: 'manager', start: '/mobile/waiter', viewport: 'touch', dataset: 'large' },
+    'EDGE-10': { exercise: 'EDGE-10', role: 'manager', start: '/mobile/waiter', viewport: 'touch', dataset: 'open-orders' },
   };
   for (const [id, match] of Object.entries(expected)) {
     await page.locator('article').filter({ hasText: id }).getByRole('button', { name: 'Load launch' }).click();
