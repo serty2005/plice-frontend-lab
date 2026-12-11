@@ -205,19 +205,6 @@ export const launches: Launch[] = [
     codeEntry: ['pos-ui-g/src/components/cash/POSCashSection.tsx', 'pos-ui-g/src/shared/dialogs/CashDrawerEventDialog.tsx'],
   },
   {
-    id: 'EDGE-05',
-    workspace: 'edge',
-    title: 'Floor tables and halls',
-    area: 'tables',
-    preset: { start: '/', role: 'cashier', viewport: 'terminal' },
-    steps: [
-      'Sign in as Cashier and switch between the two halls.',
-      'Select tables with the keyboard and with a pointer.',
-      'Compare free and occupied tiles and read each tile’s accessible name.',
-    ],
-    codeEntry: ['pos-ui-g/src/shared/ui/PosTableTile.tsx', 'pos-ui-g/src/components/floor/POSFloorSection.tsx'],
-  },
-  {
     id: 'EDGE-06',
     workspace: 'edge',
     title: 'Floor with many tables',
@@ -256,19 +243,6 @@ export const launches: Launch[] = [
       'Put the item on stop, then return it to sale, and watch how the selection and the current list respond.',
     ],
     codeEntry: ['pos-ui-g/src/components/kitchen/KitchenStopListTab.tsx', 'pos-ui-g/src/components/kitchen/KitchenManagementSection.tsx'],
-  },
-  {
-    id: 'EDGE-09',
-    workspace: 'edge',
-    title: 'Cash close with a counted variance',
-    area: 'shift',
-    preset: { start: '/', role: 'manager', viewport: 'terminal' },
-    steps: [
-      'Sign in as Manager, open Cash and start the close reconciliation.',
-      'Enter a counted amount that differs from the expected cash and read the dialog as the variance appears.',
-      'Try to confirm the close, then provide what the dialog asks for and confirm again.',
-    ],
-    codeEntry: ['pos-ui-g/src/components/cash/POSCashSection.tsx', 'pos-ui-g/src/features/cash/useCash.tsx'],
   },
   {
     id: 'EDGE-10',
