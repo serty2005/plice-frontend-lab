@@ -191,7 +191,7 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 
 **Problem:** In the classic Kitchen order queue, every incoming kitchen event invalidates and refetches the whole order queue, so under a steady stream of events the queue refetches far more often than the data actually changes, loading the Edge and the screen.
 
-**Inputs:** Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 120/min driving kitchen activity. The queue reads `GET /api/v1/kitchen/order-queue`.
+**Inputs:** Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 120/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.
 
 **Steps:**
 
@@ -237,7 +237,7 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 - Round-trip: stop an item, then return it to sale, and keep the list and selector coherent.
 - All entries show their Cloud confirmation state ("Confirmed by Cloud / sent").
 
-**Current behaviour:** Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector contains 220 catalog items. Selecting item 5, entering a reason and clicking Send change produced no stop-list update request in this browser run; completing a stop/resume round-trip was not verified.
+**Current behaviour:** Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector contains 220 catalog items. In the classic form, Send change is a button without submit behavior and produced no update request. Separately, the Kitchen role layout stopped and resumed item 5 in Chromium: both POST requests succeeded and the item moved between the stop and sale lists.
 
 **Expected behaviour:** An operator can locate an item to stop, see at a glance which entries are full stops versus limited, and reliably return an item to sale, with the selector and current list staying consistent after each change — all without undue friction at this catalog and list size.
 
@@ -267,7 +267,7 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 - The active-order header and the active-order tile highlight must agree.
 - Whether switching halls should preserve or legitimately clear the active order.
 
-**Current behaviour:** Observed in Chromium: with order A1 selected the header read "A1 #lab-orde…"; after tapping the Terrace hall chip the header changed to "No order selected" (orderResetOnHallSwitch = TRUE) and the A1 tile was no longer marked active. The selection is cleared by the hall switch rather than being retained. The UI also displayed a failure to read order pricing for this fixture.
+**Current behaviour:** Observed in Chromium: with order A1 selected the header read "A1 #lab-orde…"; after tapping the Terrace hall chip the header changed to "No order selected" (orderResetOnHallSwitch = TRUE) and the A1 tile was no longer marked active. The selection is cleared by the hall switch rather than being retained. Pricing for these empty synthetic orders is served by the mock.
 
 **Expected behaviour:** Switching halls keeps the waiter oriented: either the active order is preserved when returning to its hall, or the clearing is intentional and clearly communicated so the waiter is not silently dropped out of the order they were working.
 
