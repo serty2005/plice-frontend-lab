@@ -4,6 +4,8 @@ Each launch opens an original Plice screen in a state worth investigating. Use t
 
 There is no expected result and no model answer. You find the problem on the screen, trace it into the source and explain why it is weak and how it could be better. Pick a track: **Survey** (describe several findings) or **Solution** (take one and address it end to end). See the [candidate guide](candidate-guide.md).
 
+The Platform client-view launches (PLATFORM-08…16) are authored exercises that also carry an expected direction and acceptance criteria — see their [briefs](platform-client-exercises.md).
+
 | Launch | Workspace | Area | Reach it by |
 | --- | --- | --- | --- |
 | CLOUD-01 | Cloud | catalog | Search the stress catalog by `Demo item` and `LAB-100`, then apply a folder filter while typing. |
@@ -33,5 +35,14 @@ There is no expected result and no model answer. You find the problem on the scr
 | PLATFORM-05 | Platform | operations | Page the operations feed, filter by workflow and status, open an event's attempt and reconciliation, then dispatch a workflow and reload its receipt. |
 | PLATFORM-06 | Platform | deployments | Open the deployment card, read the implementation progress and overview, then move through the license, devices and operations tabs. |
 | PLATFORM-07 | Platform | licenses | Open the license requests queue, compare a pending request against the deployment snapshot, decide it with a reason, and confirm it moves to history. |
+| PLATFORM-08 | Platform | client home | Open the customer workspace home as a full-rights member and read the deployment summary, license state and recent activity. |
+| PLATFORM-09 | Platform | client deployments | Open the customer deployments list, scan statuses and open a row toward its detail. |
+| PLATFORM-10 | Platform | client deployment | Open a single customer deployment card and move across its overview, hosts, license and activity. |
+| PLATFORM-11 | Platform | client licenses | Open the customer license page and read the plan, limits and configured state. |
+| PLATFORM-12 | Platform | client team | Open the customer team page and read members, roles and the pending invitation. |
+| PLATFORM-13 | Platform | client deployments | Open the customer deployments list for an organization that has no deployments yet. |
+| PLATFORM-14 | Platform | client home | Open the customer home as a read-only viewer and try the actions a viewer is not allowed to use. |
+| PLATFORM-15 | Platform | client deployments | Open the customer deployments list while the deployments service is unavailable. |
+| PLATFORM-16 | Platform | client welcome | Open the customer workspace as a member who belongs to no organization yet. |
 
 For a repeatable baseline runner, start `npm run build && npm run preview` in another terminal, then run `npm run measure`. Set `LAB_PORT` to the same value in both terminals if you use a custom port. Record the browser, viewport, dataset, rate and run duration with any comparison.

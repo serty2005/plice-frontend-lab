@@ -47,10 +47,10 @@ const LICENSE_MODULES = ['cloud-subscription', 'table-mode', 'kitchen-mode', 'wa
 function buildDeploymentCard({ org, dep, host, name }) {
   const base = Date.now();
   const ago = (ms) => stamp(base - ms), ahead = (ms) => stamp(base + ms), DAY = 86_400_000;
-  const deployments = [{ deployment_id: dep, display_name: name, deployment_class: 'standard', lifecycle_state: 'active', country_code: 'ID', public_fqdn: 'harbor-line.example.test' }];
+  const deployments = [{ deployment_id: dep, display_name: name, deployment_class: 'production', lifecycle_state: 'active', country_code: 'ID', public_fqdn: 'harbor-line.example.test' }];
   const stage = (kind, code, ms) => ({ stage: kind, status: 'complete', evidence_code: code, observed_at: ago(ms) });
-  const stages = [stage('organization', 'organization.ready', 9e6), stage('deployment', 'deployment.ready', 8e6), stage('host_bootstrap', 'host.ready', 7e6), stage('agent_enrollment', 'agent.enrolled', 6e6), stage('release', 'release.installed', 5e6), stage('license', 'license.active', 4e6), stage('ingress', 'ingress.reachable', 3e6), stage('backup', 'backup.recent', 2e6), stage('ready', 'ready.ok', 1e6)];
-  const projection = { organization_id: org, organization_stage: stage('organization', 'organization.ready', 9e6), deployments: [{ deployment_id: dep, display_name: name, host_id: host, ready: true, cloud_access_ready: true, stages }] };
+  const stages = [stage('organization', 'organization.active', 9e6), stage('deployment', 'deployment.active', 8e6), stage('host_bootstrap', 'host.registered', 7e6), stage('agent_enrollment', 'agent.enrolled_and_verified', 6e6), stage('release', 'release.applied', 5e6), stage('license', 'license.active', 4e6), stage('ingress', 'ingress.public_ready', 3e6), stage('backup', 'backup.verified', 2e6), stage('ready', 'ready.confirmed', 1e6)];
+  const projection = { organization_id: org, organization_stage: stage('organization', 'organization.active', 9e6), deployments: [{ deployment_id: dep, display_name: name, host_id: host, ready: true, cloud_access_ready: true, stages }] };
   const entitlements = Object.fromEntries(LICENSE_MODULES.map((module, i) => [module, i % 3 !== 2]));
   const license = { configured: true, desired: { status: 'active', entitlements, issued_at: ago(60 * DAY), expires_at: ahead(120 * DAY) }, desired_version: 3, observed_version: 3, observed_status: 'active', reconciled: true };
   const NODE_TYPES = ['pos-terminal', 'kitchen-display', 'receipt-printer', 'customer-display', 'waiter-tablet'];
@@ -79,7 +79,13 @@ function buildDeploymentCard({ org, dep, host, name }) {
     if (status === 'approved') { row.approved_entitlements = entitlements; row.approved_issued_at = ago(DAY); row.approved_expires_at = ahead(180 * DAY); row.license_version = i + 1; row.operation_id = id('019a7506', i + 1); }
     return row;
   });
-  return { org, dep, deployments, projection, license, nodes, operations, requests };
+  const HOST_AGENT = ['online', 'online', 'degraded'];
+  const hosts = Array.from({ length: 2 }, (_, i) => ({
+    host_id: id('019a7209', i + 1), display_name: `Edge host ${String(i + 1).padStart(2, '0')}`,
+    agent_id: `agent-${String(i + 1).padStart(4, '0')}`, agent_status: HOST_AGENT[i % HOST_AGENT.length],
+    lifecycle_state: 'active', health_status: i % 2 ? 'stale' : 'healthy',
+  }));
+  return { org, dep, deployments, projection, license, nodes, operations, requests, hosts };
 }
 
 function buildDeployment() {
@@ -96,6 +102,7 @@ function cardGet(path, card) {
   if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/license$/.exec(path)) && decode(m[1]) === card.org && decode(m[2]) === card.dep) return { status: 200, body: structuredClone(card.license) };
   if ((m = /^\/platform\/licenses\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/requests$/.exec(path)) && decode(m[1]) === card.org && decode(m[2]) === card.dep) return { status: 200, body: { requests: structuredClone(card.requests) } };
   if ((m = /^\/platform\/operations\/v1\/organizations\/([^/]+)\/operations$/.exec(path)) && decode(m[1]) === card.org) return { status: 200, body: { operations: structuredClone(card.operations) } };
+  if ((m = /^\/platform\/hosts\/v1\/organizations\/([^/]+)\/deployments\/([^/]+)\/hosts$/.exec(path)) && decode(m[1]) === card.org && decode(m[2]) === card.dep) return { status: 200, body: { hosts: structuredClone(card.hosts ?? []) } };
   return undefined;
 }
 
@@ -176,13 +183,68 @@ function decideRequest(path, body, queue) {
   return { status: 200, body: { request: structuredClone(request) } };
 }
 
+// Customer workspace: the client (non-admin) side of platform-ui-g. One selected
+// organization owns one deployment card, served by the same per-deployment endpoints
+// the admin card uses. caller_permissions is projected per organization via memberships,
+// so the screens follow the authorization the real BFF would report.
+// Global permissions a platform administrator holds, mirrored from
+// platform-ui-g/src/features/session/permissions.ts so the admin shell renders
+// every gated screen (license queue, hosts, releases, maintenance) under the mock session.
+const PLATFORM_ADMIN_PERMISSIONS = [
+  'organization.read', 'organization.manage_members', 'deployment.create', 'deployment.update',
+  'deployment.release.change', 'deployment.update_policy.manage', 'deployment.release_update.approve',
+  'deployment.restart', 'deployment.backup.create', 'deployment.restore', 'deployment.credentials.rotate',
+  'deployment.diagnostics.collect', 'deployment.cloud_access', 'deployment.cloud_support_access',
+  'deployment.decommission', 'host.enroll', 'host.revoke', 'host.read', 'host.labels.update',
+  'host.capacity.update', 'host.verification.read', 'host.verification.rerun', 'host.ssh_access',
+  'host.drain', 'host.maintenance', 'host.dedication.update', 'host.reservation.override', 'host.reclaim',
+  'host.retire', 'host.reconcile', 'platform.ingress.read', 'platform.ingress.manage',
+  'secrets.ssh_certificate.issue', 'secrets.break_glass.manage', 'license.manage', 'license.request',
+  'support.grant', 'support.use', 'release.promote', 'provider.infrastructure.manage',
+];
+
+const CUSTOMER_ADMIN_PERMISSIONS = [
+  'organization.read', 'organization.manage_members', 'deployment.create', 'deployment.update',
+  'deployment.release.change', 'deployment.restart', 'deployment.backup.create', 'deployment.restore',
+  'deployment.credentials.rotate', 'deployment.diagnostics.collect', 'deployment.cloud_access',
+  'deployment.decommission', 'license.request', 'host.enroll',
+];
+
+function buildCustomer(settings) {
+  const org = id('019a7009', 1), dep = id('019a7109', 1), host = id('019a7209', 1);
+  const viewer = settings.dataset === 'platform-customer-viewer';
+  const empty = settings.dataset === 'platform-customer-empty' || settings.dataset === 'platform-customer-empty-team';
+  const emptyTeam = settings.dataset === 'platform-customer-empty-team';
+  const welcome = settings.dataset === 'platform-customer-welcome';
+  const organization = { organization_id: org, display_name: 'Example restaurant', slug: 'example-restaurant', status: 'active' };
+  let card = null;
+  if (welcome) card = null;
+  else if (empty) {
+    card = {
+      org, dep, deployments: [], nodes: [], operations: [], requests: [], hosts: [],
+      projection: { organization_id: org, organization_stage: { stage: 'organization', status: 'complete', evidence_code: 'organization.active', observed_at: new Date().toISOString() }, deployments: [] },
+      license: { configured: false },
+    };
+  } else card = buildDeploymentCard({ org, dep, host, name: 'Harbor Line Flagship' });
+  const callerPermissions = viewer ? ['organization.read'] : [...CUSTOMER_ADMIN_PERMISSIONS];
+  const roles = viewer ? ['CustomerViewer'] : ['CustomerAdmin'];
+  const memberships = welcome || emptyTeam ? [] : [
+    { user_id: 'fixture', roles, email: 'fixture@example.test' },
+    { user_id: 'owner', roles: ['CustomerAdmin'], email: 'owner@example.test' },
+    { user_id: 'operator', roles: ['CustomerOperator'], email: 'operator@example.test' },
+  ];
+  return { org, organization, organizations: welcome ? [] : [organization], card, memberships, callerPermissions };
+}
+
 export function createState(settings = {}) {
+  const customer = typeof settings.dataset === 'string' && settings.dataset.startsWith('platform-customer') ? buildCustomer(settings) : null;
   const count = ({ empty: 0, minimal: 1, large: 30, stress: 150, partial: 3, 'platform-xl': 500 })[settings.dataset] ?? 1;
   return {
-    organizations: Array.from({ length: count }, (_, i) => ({ organization_id: id('019a7000', i + 19), display_name: settings.dataset === 'platform-xl' ? `${['Кофейня Север', 'Bistro Meridian', 'Семейный ресторан Уют', 'The Long Table Kitchen and Bakery'][i % 4]} ${String(i + 1).padStart(3, '0')}` : i ? `Example restaurant ${i + 1}` : 'Example restaurant', slug: `example-restaurant-${i + 1}`, status: 'active' })),
+    organizations: customer ? customer.organizations : Array.from({ length: count }, (_, i) => ({ organization_id: id('019a7000', i + 19), display_name: settings.dataset === 'platform-xl' ? `${['Кофейня Север', 'Bistro Meridian', 'Семейный ресторан Уют', 'The Long Table Kitchen and Bakery'][i % 4]} ${String(i + 1).padStart(3, '0')}` : i ? `Example restaurant ${i + 1}` : 'Example restaurant', slug: `example-restaurant-${i + 1}`, status: 'active' })),
     operations: settings.dataset === 'platform-operations' ? buildOperations(Date.now()) : null,
     deployment: settings.dataset === 'platform-deployment' ? buildDeployment() : null,
     licenseQueue: settings.dataset === 'platform-licenses' ? buildLicenseQueue() : null,
+    customer,
   };
 }
 function page(rows, query, scoped = false) {
@@ -246,7 +308,7 @@ export async function handle({ method, path, body: requestBody, query = new URLS
   switch (path) {
     case '/platform/bff/v1/session': {
       const admin = settings.role === 'admin';
-      body = { user_id: 'fixture', email: 'fixture@example.test', name: 'Fixture', email_verified: true, csrf_token: 'fixture', platform_admin: admin, caller_permissions: admin ? ['organization.read'] : [], maintenance_permissions: [] };
+      body = { user_id: 'fixture', email: 'fixture@example.test', name: 'Fixture', email_verified: true, csrf_token: 'fixture', platform_admin: admin, caller_permissions: admin ? [...PLATFORM_ADMIN_PERMISSIONS] : [], maintenance_permissions: admin ? ['deployment.update_policy.manage', 'deployment.release_update.approve'] : [] };
       break;
     }
     case '/platform/operations/v1/overview':
@@ -296,6 +358,19 @@ export async function handle({ method, path, body: requestBody, query = new URLS
       break;
     }
     default: {
+      const customer = state.customer;
+      if (customer) {
+        const members = /^\/platform\/organizations\/v1\/organizations\/([^/]+)\/memberships$/.exec(path);
+        if (members) {
+          if (decodeURIComponent(members[1]) !== customer.org) return { status: 404, body: { error_code: 'NOT_FOUND' } };
+          return { status: 200, body: { memberships: structuredClone(customer.memberships), caller_permissions: [...customer.callerPermissions] } };
+        }
+        const orgByID = /^\/platform\/organizations\/v1\/organizations\/([^/]+)$/.exec(path);
+        if (orgByID) {
+          if (decodeURIComponent(orgByID[1]) !== customer.org) return { status: 404, body: { error_code: 'NOT_FOUND' } };
+          return { status: 200, body: structuredClone(customer.organization) };
+        }
+      }
       const ops = state.operations;
       if (ops) {
         const attempt = /^\/platform\/operations\/v1\/sources\/([^/]+)\/runs\/([^/]+)\/attempts\/([^/]+)(\/reconciliation)?$/.exec(path);
@@ -319,15 +394,25 @@ export async function handle({ method, path, body: requestBody, query = new URLS
           return receipt ? { status: 200, body: structuredClone(receipt) } : { status: 404, body: { error_code: 'NOT_FOUND' } };
         }
       }
-      const cards = state.deployment ? [state.deployment] : state.licenseQueue ? state.licenseQueue.cards : [];
+      const cards = state.deployment ? [state.deployment] : state.licenseQueue ? state.licenseQueue.cards : state.customer && state.customer.card ? [state.customer.card] : [];
       for (const card of cards) {
         const res = cardGet(path, card);
         if (res) return res;
       }
+      // Direct-URL org resolution (admin PlatformOrganizationRoute → getOrganization).
+      // The registry list carries full org records; deployment and license-queue cards
+      // reference an org by id, so synthesize a minimal record for those.
       const match = /^\/platform\/organizations\/v1\/organizations\/([^/]+)$/.exec(path);
-      if (!match || settings.dataset !== 'platform-xl') return undefined;
-      const organization = state.organizations.find(item => item.organization_id === decodeURIComponent(match[1]));
-      return organization ? { status: 200, body: structuredClone(organization) } : { status: 404, body: { error_code: 'NOT_FOUND' } };
+      if (!match) return undefined;
+      const wanted = decodeURIComponent(match[1]);
+      const listed = state.organizations.find(item => item.organization_id === wanted);
+      if (listed) return { status: 200, body: structuredClone(listed) };
+      if (cards.some(card => card.org === wanted)) {
+        const named = state.licenseQueue ? state.licenseQueue.deployments.find(d => d.org === wanted)?.organization_name : null;
+        return { status: 200, body: { organization_id: wanted, display_name: named ?? 'Example restaurant', slug: 'example-restaurant', status: 'active' } };
+      }
+      if (settings.dataset === 'platform-xl') return { status: 404, body: { error_code: 'NOT_FOUND' } };
+      return undefined;
     }
   }
   return { status: 200, body };

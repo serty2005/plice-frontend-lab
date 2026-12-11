@@ -3,6 +3,8 @@ import { MobileNavigation, Sidebar, type NavItem, type ShellMode } from './Sideb
 import { LanguageMenu, ProfileMenu } from './ShellMenus';
 import { PliceMark } from '../shared/brand/PliceMark';
 import { useI18n } from '../shared/i18n/I18nProvider';
+import { OrganizationPicker } from '../features/organizations/OrganizationPicker';
+import type { OrganizationDirectory } from '../features/organizations/useOrganizationDirectory';
 
 export interface AppShellSession {
   email: string;
@@ -13,13 +15,20 @@ export interface AppShellSession {
 /** AppShell — каркас портала: тёмный сайдбар (бренд, организация, навигация), верхняя панель
  * (язык, профиль) и для режима платформы — индиговая тема с полосой режима. На ширине <768px
  * (см. index.css) сайдбар становится off-canvas drawer под hamburger-кнопкой. Открытие drawer и
- * выбор режима относятся к интерфейсу. */
-export function AppShell({ mode, navItems, activePath, onNavigate, session, children }: {
+ * выбор режима — UI state; RBAC-фильтрация navItems уже выполнена в PlatformApp. */
+export function AppShell({ mode, navItems, activePath, onNavigate, session, modeAction, onExitPlatformMode, onSignOut, signingOut, organizationDirectory, selectedOrganizationID, onSelectOrganization, children }: {
   mode: ShellMode;
   navItems: NavItem[];
   activePath: string;
   onNavigate: (path: string) => void;
   session: AppShellSession;
+  modeAction?: { label: string; onSelect: () => void };
+  onExitPlatformMode: () => void;
+  onSignOut: () => void;
+  signingOut: boolean;
+  organizationDirectory: OrganizationDirectory;
+  selectedOrganizationID: string;
+  onSelectOrganization: (organizationID: string) => void;
   children: ReactNode;
 }) {
   const { t } = useI18n();
@@ -70,6 +79,8 @@ export function AppShell({ mode, navItems, activePath, onNavigate, session, chil
     onNavigate(path);
   };
 
+  const showOrganizationPicker = mode === 'customer';
+
   return (
     <div className={`app${mode === 'platform' ? ' mode-platform' : ''}`}>
       {isNavOpen && <div className="sidebar-backdrop" aria-hidden="true" onClick={() => setIsNavOpen(false)} />}
@@ -79,6 +90,9 @@ export function AppShell({ mode, navItems, activePath, onNavigate, session, chil
       }}>
         <button type="button" className="drawer-close" aria-label={t('nav.closeMenu')} onClick={() => setIsNavOpen(false)}><svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg></button>
         <span className="sidebar-brand"><PliceMark className="sidebar-brand-mark" />{t('app.productName')}</span>
+        {showOrganizationPicker && (
+          <OrganizationPicker directory={organizationDirectory} selectedID={selectedOrganizationID} onSelect={onSelectOrganization} />
+        )}
         <Sidebar navItems={navItems} activePath={activePath} mode={mode} onNavigate={navigate} />
       </aside>
       <div className="app-main" inert={isNavOpen}>
@@ -87,6 +101,7 @@ export function AppShell({ mode, navItems, activePath, onNavigate, session, chil
           <div className="modebar" role="note">
             <svg className="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" /></svg>
             <span><b>{t('shell.modeTitle')}.</b> {t('shell.modeText')}</span>
+            <button type="button" className="modebar-exit" onClick={onExitPlatformMode}>{t('shell.toCustomerMode')} <span aria-hidden="true">→</span></button>
           </div>
         )}
         <header className="topbar">
@@ -110,7 +125,7 @@ export function AppShell({ mode, navItems, activePath, onNavigate, session, chil
           </div>
           <div className="topbar-user">
             <LanguageMenu />
-            <ProfileMenu email={session.email} emailVerified={session.emailVerified} roleLabel={session.roleLabel} />
+            <ProfileMenu email={session.email} emailVerified={session.emailVerified} roleLabel={session.roleLabel} modeAction={modeAction} onSignOut={onSignOut} signingOut={signingOut} />
           </div>
         </header>
         <main ref={mainRef} id="main-content" className="main" tabIndex={-1}>{children}</main>

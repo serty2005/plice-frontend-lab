@@ -33,7 +33,10 @@ export interface RouteState {
 export function useRoute(): RouteState {
   const address = useSyncExternalStore(subscribeToPopState, readAddress, readAddress);
   const path = address.split('?')[0];
-  const navigate = useCallback((nextPath: string) => pushRoute(nextPath), []);
+  const navigate = useCallback((nextPath: string) => {
+    const pathname = nextPath.split('?')[0];
+    if (matchRoute(pathname)) pushRoute(nextPath);
+  }, []);
   const matched = matchRoute(path);
   return { path, params: matched?.params ?? {}, matched, navigate };
 }

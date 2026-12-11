@@ -4,11 +4,16 @@ export interface RouteDefinition {
 }
 
 export const routes: RouteDefinition[] = [
+  { path: '/', titleKey: 'nav.overview' },
   { path: '/platform-overview', titleKey: 'platformOverview.title' },
   { path: '/platform-operations', titleKey: 'operationsFeed.title' },
   { path: '/platform-monitoring', titleKey: 'monitoring.title' },
+  { path: '/deployments', titleKey: 'nav.deployments' },
+  { path: '/deployments/:id', titleKey: 'nav.deploymentDetail' },
+  { path: '/team', titleKey: 'nav.team' },
   { path: '/organizations', titleKey: 'nav.organizations' },
   { path: '/organizations/:organizationID/deployments/:id', titleKey: 'nav.deploymentDetail' },
+  { path: '/licenses', titleKey: 'nav.customerLicenses' },
   { path: '/license-requests', titleKey: 'nav.licenses' },
 ];
 

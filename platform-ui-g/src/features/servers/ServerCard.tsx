@@ -13,7 +13,7 @@ const serverIcon = <svg className="ic" viewBox="0 0 24 24" aria-hidden="true"><r
 
 /** ServerCard — карточка сервера в списках. «Открыть Cloud» — только native form POST при серверном
  * cloud_access_ready и праве; токены и handoff code в React не попадают. */
-export function ServerCard({ summary, csrfToken, canOpenCloud, canSupportCloud, canRequestLicense, onNavigate, now, detailBase = '/deployments' }: {
+export function ServerCard({ summary, csrfToken, canOpenCloud, canSupportCloud, canRequestLicense, onNavigate, now }: {
   summary: ServerSummary;
   csrfToken: string;
   canOpenCloud: boolean;
@@ -21,11 +21,10 @@ export function ServerCard({ summary, csrfToken, canOpenCloud, canSupportCloud, 
   canRequestLicense: boolean;
   onNavigate: (path: string) => void;
   now: Date;
-  detailBase?: string;
 }) {
   const { locale, t } = useI18n();
   const { deployment, implementation, state } = summary;
-  const detailPath = `${detailBase}/${encodeURIComponent(deployment.id)}`;
+  const detailPath = `/deployments/${encodeURIComponent(deployment.id)}`;
   const launch = implementation ? buildLaunchProgress(implementation.stages, canRequestLicense) : undefined;
   const launching = state === 'launching' || (state === 'attention' && launch && !launch.finished);
   const cloudReady = implementation?.cloudAccessReady === true && state !== 'decommissioning' && state !== 'decommissioned';

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { supportedLocales } from '../shared/i18n/locales';
 import { useI18n } from '../shared/i18n/I18nProvider';
 import { StatusBadge } from '../shared/StatusBadge';
@@ -73,10 +73,13 @@ export function initialsOf(email: string): string {
 }
 
 /** ProfileMenu показывает почту, роль текущего контекста, статус почты, переключатель режима и выход. */
-export function ProfileMenu({ email, emailVerified, roleLabel }: {
+export function ProfileMenu({ email, emailVerified, roleLabel, modeAction, onSignOut, signingOut }: {
   email: string;
   emailVerified: boolean;
   roleLabel: string;
+  modeAction?: { label: string; onSelect: () => void };
+  onSignOut: () => void;
+  signingOut: boolean;
 }) {
   const { t } = useI18n();
   const { open, setOpen, rootRef, triggerRef } = useDisclosure();
@@ -98,8 +101,14 @@ export function ProfileMenu({ email, emailVerified, roleLabel }: {
             {roleLabel && <span className="profile-role">{roleLabel}</span>}
             <StatusBadge tone={emailVerified ? 'success' : 'warning'} label={emailVerified ? t('session.verified') : t('session.notVerified')} />
           </div>
+          {modeAction && <MenuButton onClick={() => { setOpen(false); modeAction.onSelect(); }}>{modeAction.label}</MenuButton>}
+          <MenuButton onClick={onSignOut} disabled={signingOut}>{signingOut ? t('session.signingOut') : t('session.signOut')}</MenuButton>
         </div>
       )}
     </div>
   );
+}
+
+function MenuButton({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return <button type="button" className="shell-menu-item" onClick={onClick} disabled={disabled}>{children}</button>;
 }
