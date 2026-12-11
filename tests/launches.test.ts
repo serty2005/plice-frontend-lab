@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { launches } from '../lab/tasks/launches';
 import { datasets, scenarios, sizes } from '../packages/mock-runtime';
 
@@ -6,6 +7,18 @@ describe('launch catalog', () => {
   it('covers the three workspaces', () => {
     const byWorkspace = new Set(launches.map(launch => launch.workspace));
     expect([...byWorkspace].sort()).toEqual(['cloud', 'edge', 'platform']);
+  });
+
+  it('lists every integrated launch in the catalog documentation', () => {
+    const expected = [
+      'CLOUD-02', 'CLOUD-07', 'CLOUD-09',
+      'EDGE-01', 'EDGE-02', 'EDGE-03', 'EDGE-04', 'EDGE-06', 'EDGE-07', 'EDGE-08', 'EDGE-10',
+      ...Array.from({ length: 16 }, (_, index) => `PLATFORM-${String(index + 1).padStart(2, '0')}`),
+    ].sort();
+    const documented = [...readFileSync(new URL('../docs/launches.md', import.meta.url), 'utf8')
+      .matchAll(/^\| ((?:CLOUD|EDGE|PLATFORM)-\d+) \|/gm)].map(match => match[1]).sort();
+    expect(launches.map(launch => launch.id).sort()).toEqual(expected);
+    expect(documented).toEqual(expected);
   });
 
   it('has unique ids and required investigation fields', () => {
@@ -44,7 +57,9 @@ describe('launch catalog', () => {
     const edge = new Map(launches.filter(launch => launch.workspace === 'edge').map(launch => [launch.id, launch]));
     for (const id of ['EDGE-07', 'EDGE-08', 'EDGE-10']) expect(edge.has(id)).toBe(true);
     expect(edge.get('EDGE-07')?.area).toBe('kitchen');
+    expect(edge.get('EDGE-07')?.preset).toMatchObject({ events: 20, scenario: 'slow', delay: 200, faultPath: '/api/v1/kitchen/order-queue' });
     expect(edge.get('EDGE-08')?.area).toBe('kitchen');
+    expect(edge.get('EDGE-08')?.preset.role).toBe('kitchen');
     expect(edge.has('EDGE-05')).toBe(false);
     expect(edge.has('EDGE-09')).toBe(false);
     expect(edge.get('EDGE-10')?.preset.start).toBe('/mobile/waiter');

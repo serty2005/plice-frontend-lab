@@ -6,6 +6,8 @@ There is no model answer: you find the problem on the screen, trace it into the 
 
 Each Edge launch carries a structured **brief** shown in the launcher: the concrete problem, the exact input data (preset, role, dataset, viewport, fixture), the boundary and edge cases, the current behaviour (written only from observed browser/HTTP facts), the expected behaviour and the improvement criteria. The brief frames the exercise and sets what "better" means; it never dictates the code fix. The action sequence stays in the launch steps.
 
+The Platform client-view launches (PLATFORM-08…16) are authored exercises that also carry an expected direction and acceptance criteria — see their [briefs](platform-client-exercises.md).
+
 | Launch | Workspace | Area | Reach it by |
 | --- | --- | --- | --- |
 | CLOUD-02 | Cloud | catalog | Open the catalog with 10,000 items; scroll the list and search. |
@@ -26,6 +28,15 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 | PLATFORM-05 | Platform | operations | Page the operations feed, filter by workflow and status, open an event's attempt and reconciliation, then dispatch a workflow and reload its receipt. |
 | PLATFORM-06 | Platform | deployments | Open the deployment card, read the implementation progress and overview, then move through the license, devices and operations tabs. |
 | PLATFORM-07 | Platform | licenses | Open the license requests queue, compare a pending request against the deployment snapshot, decide it with a reason, and confirm it moves to history. |
+| PLATFORM-08 | Platform | client home | Open the customer workspace home as a full-rights member and read the deployment summary, license state and recent activity. |
+| PLATFORM-09 | Platform | client deployments | Open the customer deployments list, scan statuses and open a row toward its detail. |
+| PLATFORM-10 | Platform | client deployment | Open a single customer deployment card and move across its overview, hosts, license and activity. |
+| PLATFORM-11 | Platform | client licenses | Open the customer license page and read the plan, limits and configured state. |
+| PLATFORM-12 | Platform | client team | Open the customer team page and read members, roles and the pending invitation. |
+| PLATFORM-13 | Platform | client deployments | Open the customer deployments list for an organization that has no deployments yet. |
+| PLATFORM-14 | Platform | client home | Open the customer home as a read-only viewer and try the actions a viewer is not allowed to use. |
+| PLATFORM-15 | Platform | client deployments | Open the customer deployments list while the deployments service is unavailable. |
+| PLATFORM-16 | Platform | client welcome | Open the customer workspace as a member who belongs to no organization yet. |
 
 ## Cloud launch briefs
 
