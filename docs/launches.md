@@ -98,7 +98,7 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 
 ### EDGE-03 — Cash session close under a write conflict
 
-**Problem:** Closing a cash session can fail with a version conflict (another writer touched the shift). The operator must be able to understand the conflict, keep what they entered, and complete the close once the conflict clears — money must not be double-counted or lost.
+**Problem:** Closing a cash session can fail with a version conflict injected by the local mock. The operator must be able to understand the conflict, keep what they entered, and complete the close once the conflict clears — money must not be double-counted or lost.
 
 **Inputs:** Edge session, role Manager, viewport Terminal (1024×768). Scenario `conflict` is armed on the exact mutating route `POST /api/v1/cash-shifts/lab-cash/close`; GET reads are unaffected. The mock shift `lab-cash` is open with expected cash 5000. Clearing the fault (scenario → Normal) preserves the open session so a retry is meaningful.
 
@@ -185,6 +185,7 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 - Repeated returns to an already-loaded, unchanged hall do not re-issue the full table/order fetch every time.
 - Request count per switch is bounded rather than growing with each flip.
 - Correctness of statuses and names is preserved by any caching.
+- When a table or order changes, the next refresh or invalidation shows the new data without requiring a session reset.
 
 ### EDGE-07 — Classic Kitchen order queue under load
 
