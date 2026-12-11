@@ -39,6 +39,14 @@ export function createState(settings={}) {
   for(let n=2;n<=100;n++) options.push({...options[0],id:`option-${n}`,name:`Option ${String(n).padStart(3,'0')}`});
  }
  if(dataset==='edge'){collections['/master-data/modifiers/option-prices'][0].price_minor=0; collections['/master-data/menu/items'][0].price=0;}
+ if(dataset==='inventory-xl') {
+  // Synthetic inventory catalog so an opened document resolves its line item names via
+  // catalogItemName(). 'Saffron threads' is the only position planted exclusively in the
+  // lines of documents beyond the first page (see SAFFRON_DOCS / inventoryLines below).
+  const good=(k,name)=>({...base,id:`inv-item-${k}`,kind:'good',folder_id:'folder-1',name,sku:`INV-GOOD-${k}`,base_unit:'KG',stock_role:'stock_leaf',stock_base_unit_code:'KG'});
+  ['Wheat flour','Tomato paste','Sunflower oil','Jasmine rice','Mozzarella cheese','Chicken breast','Basil leaves','Olive oil','Sea salt','Black pepper','Parmesan wheel'].forEach((name,idx)=>items.push(good(String(idx+1).padStart(2,'0'),name)));
+  items.push(good('saffron','Saffron threads'));
+ }
  collections['/master-data/floor/floor-plans']=[];
  collections['/master-data/restaurant-sections']=[];
  collections['/master-data/floor/tables']=[];
@@ -66,8 +74,9 @@ export function createState(settings={}) {
   const type=['PURCHASE','WASTE','INVENTORY_COUNT','TRANSFER'][i%4];
   const doc={...plainDoc(i),warehouse_id:`warehouse-${1+(i%3)}`,type,status:n%5===0?'posted':'unposted',
    supplier_name_snapshot:type==='PURCHASE'?`Supplier ${1+(i%7)}`:'',reason_text:type==='WASTE'?`Spoilage batch ${pad}`:''};
+  // INV-096 carries a distinctive supplier in a HEADER field: the client-side list search
+  // (header fields of the loaded page only) finds it on page 2 but never from page 1.
   if(n===96){doc.type='PURCHASE';doc.supplier_name_snapshot='Fjord Imports';}
-  if(n===113){doc.type='INVENTORY_COUNT';doc.reason_text='Count line: Nasi Goreng';}
   if(n===121) doc.external_number='INV-121-LATE';
   return doc;
  };
@@ -76,6 +85,21 @@ export function createState(settings={}) {
 }
 const ok=body=>({status:200,body});
 const error=(status,code)=>({status,body:{error:{code,message_key:status===403?'errors.forbidden':status===409?'errors.conflict':'errors.notFound'}}});
+// Characteristic inventory position. 'Saffron threads' (inv-item-saffron) sits ONLY in the
+// lines of these two documents — INV-073 is on page 2 (offset 50) and INV-118 on page 3
+// (offset 100). Nothing in either document's header mentions saffron, so the header-only list
+// search never surfaces it; it is visible only once a later-page document is opened.
+const SAFFRON_DOCS=new Set([73,118]);
+const invCatalogIds=Array.from({length:11},(_,i)=>`inv-item-${String(i+1).padStart(2,'0')}`);
+// inventoryLines builds deterministic lines for an inventory document per inventoryDocumentDetailSchema.
+function inventoryLines(doc) {
+ const n=Number(doc.id.slice('document-'.length))||0, rev=doc.current_revision_number||1;
+ const line=(k,catalogId,qty,unitCost)=>({id:`${doc.id}-line-${k}`,document_id:doc.id,document_revision_number:rev,line_number:k,catalog_item_id:catalogId,entered_quantity:String(qty),entered_unit_code:'KG',unit_cost_minor:unitCost,total_cost_minor:unitCost*qty,currency_code:'IDR',line_kind:'entered',created_at:now});
+ const lines=[]; const count=2+(n%3);
+ for(let k=1;k<=count;k++) lines.push(line(k,invCatalogIds[(n+k)%invCatalogIds.length],1+((n+k)%5),1000*(1+((n+k)%7))));
+ if(SAFFRON_DOCS.has(n)) lines.push(line(lines.length+1,'inv-item-saffron',2,95000));
+ return lines;
+}
 function putVersioned(state,route,body) {
  const match=route.match(/^\/master-data\/modifiers\/(groups|options)\/([^/]+)\/(restaurants|prices)\/([^/]+)$/);
  if(!match || (match[1]==='groups') !== (match[3]==='restaurants')) return undefined;
@@ -112,6 +136,14 @@ export async function handle({method,path,query=new URLSearchParams(),body={},se
   if(route.startsWith('/restaurants/')) {const match=restaurants.find(x=>route===`/restaurants/${x.id}`); if(match)return ok(match);}
   if(route==='/currencies')return ok([currency]);
   if(route==='/inventory/documents/') { const rows=state.documents.filter(row=>(!query.get('restaurant_id')||row.restaurant_id===query.get('restaurant_id'))&&(!query.get('status')||row.status===query.get('status'))&&(!query.get('type')||row.type===query.get('type'))&&(!query.get('warehouse_id')||row.warehouse_id===query.get('warehouse_id'))); const offset=Number(query.get('offset')||0), limit=Number(query.get('limit')||50); return ok(rows.slice(offset,offset+limit)); }
+  // Opening a document loads detail + ledger together (Promise.all); both must answer 200.
+  if(route.startsWith('/inventory/documents/')&&route!=='/inventory/documents/') {
+   const id=decodeURIComponent(route.slice('/inventory/documents/'.length));
+   const header=state.documents.find(row=>row.id===id&&(!query.get('restaurant_id')||row.restaurant_id===query.get('restaurant_id')));
+   if(!header) return error(404,'NOT_FOUND');
+   return ok({header:structuredClone(header),lines:inventoryLines(header),posting_cycles:[]});
+  }
+  if(route==='/inventory/stock-ledger') return ok([]);
   if((emptyReads.has(route) && !state.collections[route]?.length) || restaurants.some(row=>route==='/restaurants/'+row.id+'/devices')) return ok([]);
   if(route==='/finance/legal-entities' || route==='/finance/expenses') return ok({items:[]});
   if(route==='/reporting/settlements') return ok({sales:[],settlements:[],pending_compensations_count:0});

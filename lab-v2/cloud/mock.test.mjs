@@ -38,12 +38,31 @@ test('inventory-xl spreads documents and keeps matches beyond the first page',as
  // The warehouse filter is honoured on the server (not only on the loaded page).
  const cold=(await get({limit:'500',warehouse_id:'warehouse-2'})).body;
  assert.ok(cold.length>0&&cold.every(d=>d.warehouse_id==='warehouse-2'));
- // Planted matches live on later pages: INV-096 (supplier), INV-113 (reason), INV-121 (external number).
+ // Header-only matches live on later pages: INV-096 (supplier) and INV-121 (external number).
  const supplier=all.find(d=>d.supplier_name_snapshot==='Fjord Imports');
  assert.equal(supplier.id,'document-096');
  assert.equal(all.findIndex(d=>d.id===supplier.id)>=50,true);
- assert.ok(all.find(d=>d.reason_text==='Count line: Nasi Goreng').id==='document-113');
  assert.ok(all.find(d=>d.external_number==='INV-121-LATE').id==='document-121');
+ // Documents carry real item lines via the detail endpoint, and the stock ledger loads (no 501).
+ const detail=id=>handle({state,method:'GET',path:'/api/v1/inventory/documents/'+id,query:new URLSearchParams({restaurant_id:'restaurant-1'}),settings});
+ const ledger=id=>handle({state,method:'GET',path:'/api/v1/inventory/stock-ledger',query:new URLSearchParams({restaurant_id:'restaurant-1',stock_document_id:id,limit:'200'}),settings});
+ const d073=await detail('document-073');
+ assert.equal(d073.status,200);
+ assert.ok(Array.isArray(d073.body.lines)&&d073.body.lines.length>=2);
+ assert.ok(d073.body.lines.every(l=>l.document_id==='document-073'&&typeof l.catalog_item_id==='string'));
+ assert.equal((await ledger('document-073')).status,200);
+ assert.ok(Array.isArray((await ledger('document-073')).body));
+ // The catalog resolves inv-item-saffron to the characteristic position name "Saffron threads".
+ const catalog=(await handle({state,method:'GET',path:'/api/v1/master-data/catalog/items',query:new URLSearchParams({restaurant_id:'restaurant-1'}),settings})).body;
+ assert.equal(catalog.find(i=>i.id==='inv-item-saffron')?.name,'Saffron threads');
+ // "Saffron threads" appears only in the lines of two later-page documents (document-073, document-118) and in no header.
+ const hasSaffronLine=body=>body.lines.some(l=>l.catalog_item_id==='inv-item-saffron');
+ assert.equal(hasSaffronLine(d073.body),true);
+ assert.equal(hasSaffronLine((await detail('document-118')).body),true);
+ assert.equal(hasSaffronLine((await detail('document-055')).body),false);
+ assert.equal(all.every(d=>!JSON.stringify(d).toLowerCase().includes('saffron')),true);
+ // Detail for a document from page 1 still opens; the two saffron documents are both beyond page 1.
+ assert.ok(all.findIndex(d=>d.id==='document-073')>=50&&all.findIndex(d=>d.id==='document-118')>=100);
  // Pagination is purely offset/limit over the whole set.
  const first=(await get({offset:'0'})).body,second=(await get({offset:'50'})).body;
  assert.equal(first.length,50);assert.equal(second.length,50);
