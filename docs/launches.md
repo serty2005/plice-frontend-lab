@@ -6,16 +6,9 @@ There is no expected result and no model answer. You find the problem on the scr
 
 | Launch | Workspace | Area | Reach it by |
 | --- | --- | --- | --- |
-| CLOUD-01 | Cloud | catalog | Search the stress catalog by `Demo item` and `LAB-100`, then apply a folder filter while typing. |
 | CLOUD-02 | Cloud | catalog | Open a new item, fill the required fields, and save with the validation fault active; then retry on Normal. |
-| CLOUD-03 | Cloud | modifiers | Open the Extras group, create a group and an option, and trigger a save error. |
-| CLOUD-04 | Cloud | modifiers | Open Extras with the Large dataset; edit options and try a minimum above a nonzero maximum. |
-| CLOUD-05 | Cloud | menu | Open Nasi Goreng → Menu positions; compare restaurant assignments and the linked catalog item. |
-| CLOUD-06 | Cloud | menu | Open the Demo Restaurant menu entry as a reader, then switch to a manager to change price and availability. |
 | CLOUD-07 | Cloud | inventory | Open the inventory documents list and move through its pages. |
-| CLOUD-08 | Cloud | catalog | Browse the folder tree, find Nasi Goreng and edit its menu price. |
 | CLOUD-09 | Cloud | restaurants | Choose a floor plan, place a table, rotate it and save the layout. |
-| CLOUD-10 | Cloud | dashboard | Open the dashboard, change the period and restaurant, and narrow the window. |
 | EDGE-01 | Edge | info | Sign in as Manager, open Info Center and run the notification workload while acknowledging and removing. |
 | EDGE-02 | Edge | info | Open Info Center as Cashier on the touch terminal and run the 1000 events/min workload. |
 | EDGE-03 | Edge | shift | Open cash close reconciliation as Manager, enter a note and confirm; the close returns 409. Reopen the dialog. |

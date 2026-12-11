@@ -35,19 +35,6 @@ export type Launch = {
 
 export const launches: Launch[] = [
   {
-    id: 'CLOUD-01',
-    workspace: 'cloud',
-    title: 'Catalog search on a large dataset',
-    area: 'catalog',
-    preset: { start: '/?route=catalog&restaurant=restaurant-1', dataset: 'stress' },
-    steps: [
-      'Open the catalog with the stress dataset.',
-      'Search by a name such as `Demo item` and by an SKU such as `LAB-100`.',
-      'Apply a folder filter and keep typing. Notice how the list responds.',
-    ],
-    codeEntry: ['cloud-ui-g/src/features/catalog/CatalogPage.tsx', 'cloud-ui-g/src/features/catalog/api.ts'],
-  },
-  {
     id: 'CLOUD-02',
     workspace: 'cloud',
     title: 'Catalog item form on a failed save',
@@ -61,58 +48,6 @@ export const launches: Launch[] = [
     codeEntry: ['cloud-ui-g/src/features/catalog/CatalogPage.tsx', 'cloud-ui-g/src/features/catalog/catalogForms.ts'],
   },
   {
-    id: 'CLOUD-03',
-    workspace: 'cloud',
-    title: 'Modifier groups and options editor',
-    area: 'modifiers',
-    preset: { start: '/?route=catalog&restaurant=restaurant-1&tab=modifiers' },
-    steps: [
-      'Open the Modifiers tab and the Extras group.',
-      'Create a group and an option, then look for the saved rows in the list.',
-      'Trigger a save error and watch what happens to the values you entered.',
-    ],
-    codeEntry: ['cloud-ui-g/src/features/modifiers/ModifiersPage.tsx', 'cloud-ui-g/src/features/modifier/api.ts'],
-  },
-  {
-    id: 'CLOUD-04',
-    workspace: 'cloud',
-    title: 'Modifier group with many options',
-    area: 'modifiers',
-    preset: { start: '/?route=catalog&restaurant=restaurant-1&tab=modifiers', dataset: 'large' },
-    steps: [
-      'Open the Extras group with the Large dataset and scroll its option list.',
-      'Edit options inside a group that holds a hundred of them.',
-      'Try a minimum greater than a nonzero maximum. A maximum of zero means unlimited.',
-    ],
-    codeEntry: ['cloud-ui-g/src/features/modifiers/ModifiersPage.tsx', 'cloud-ui-g/src/features/modifiers/modifierForms.ts'],
-  },
-  {
-    id: 'CLOUD-05',
-    workspace: 'cloud',
-    title: 'Restaurant menu categories and items',
-    area: 'menu',
-    preset: { start: '/?route=catalog&restaurant=restaurant-1' },
-    steps: [
-      'Open Nasi Goreng and select its Menu positions.',
-      'Compare the restaurant assignments and follow the link to the catalog item.',
-      'Navigate between categories and items.',
-    ],
-    codeEntry: ['cloud-ui-g/src/features/menu/menuReadModel.ts', 'cloud-ui-g/src/features/catalog/CatalogPage.tsx'],
-  },
-  {
-    id: 'CLOUD-06',
-    workspace: 'cloud',
-    title: 'Menu item price and availability',
-    area: 'menu',
-    preset: { start: '/?route=catalog&restaurant=restaurant-1', role: 'reader' },
-    steps: [
-      'Open as a reader: go to Nasi Goreng and its Menu positions for the Demo Restaurant entry.',
-      'See which price and availability actions the reader has.',
-      'Switch the role to a manager, edit the price and availability and save; try a negative price.',
-    ],
-    codeEntry: ['cloud-ui-g/src/features/menu/menuForms.ts', 'cloud-ui-g/src/features/menu/api.ts'],
-  },
-  {
     id: 'CLOUD-07',
     workspace: 'cloud',
     title: 'Inventory documents list',
@@ -122,19 +57,6 @@ export const launches: Launch[] = [
     codeEntry: ['cloud-ui-g/src/features/inventory/documents/InventoryDocumentsWorkspace.tsx', 'cloud-ui-g/src/shared/ui/DataTable.tsx'],
   },
   {
-    id: 'CLOUD-08',
-    workspace: 'cloud',
-    title: 'Catalog browse and item editor',
-    area: 'catalog',
-    preset: { start: '/?route=catalog&restaurant=restaurant-1', role: 'organization_manage', dataset: 'catalog-xl', viewport: 'full' },
-    steps: [
-      'Browse the folder tree and search for Nasi Goreng.',
-      'Open the item and its menu positions for Demo Restaurant.',
-      'Edit the price and save the position.',
-    ],
-    codeEntry: ['cloud-ui-g/src/features/catalog/CatalogPage.tsx', 'cloud-ui-g/src/features/catalog/api.ts'],
-  },
-  {
     id: 'CLOUD-09',
     workspace: 'cloud',
     title: 'Restaurant floor plan editor',
@@ -142,15 +64,6 @@ export const launches: Launch[] = [
     preset: { start: '/?route=restaurants&section=floor&restaurant=restaurant-1', role: 'organization_manage', dataset: 'floor-plan', viewport: 'tablet' },
     steps: ['Choose a floor plan.', 'Place a table, rotate it and save the layout.'],
     codeEntry: ['cloud-ui-g/src/features/floor/FloorPage.tsx', 'cloud-ui-g/src/features/topology/api.ts'],
-  },
-  {
-    id: 'CLOUD-10',
-    workspace: 'cloud',
-    title: 'Owner dashboard',
-    area: 'dashboard',
-    preset: { start: '/?route=dashboard&restaurant=restaurant-1&dateFrom=2026-10-28&dateTo=2026-10-30', role: 'organization_manage', dataset: 'owner-dashboard', viewport: 'terminal' },
-    steps: ['Open the dashboard and review its blocks.', 'Change the period and select another restaurant.', 'Narrow the window and continue browsing.'],
-    codeEntry: ['cloud-ui-g/src/features/dashboard/DashboardPage.tsx', 'cloud-ui-g/src/features/dashboard/SalesAnalyticsBlocks.tsx'],
   },
   {
     id: 'EDGE-01',
