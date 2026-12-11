@@ -280,6 +280,8 @@ async function launchEdgeCard(page: Page, id: string) {
   const popup = page.waitForEvent('popup');
   await page.getByRole('link', { name: 'Open original app' }).click();
   const frame = await popup;
+  // The launcher embeds the same session; leave one active screen for this measurement.
+  await page.locator('iframe[title="Edge UI"]').evaluate(element => element.remove());
   for (let i = 0; i < 4; i++) await frame.locator('[data-skbtn="1"]').first().click();
   return frame;
 }
