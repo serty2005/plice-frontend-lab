@@ -391,7 +391,7 @@ export const launches: Launch[] = [
     workspace: 'edge',
     title: 'Classic Kitchen order queue under load',
     area: 'kitchen',
-    preset: { start: '/', role: 'manager', viewport: 'touch', events: 120, scenario: 'slow', faultPath: '/api/v1/kitchen/order-queue', delay: 200 },
+    preset: { start: '/', role: 'manager', viewport: 'touch', events: 20, scenario: 'slow', faultPath: '/api/v1/kitchen/order-queue', delay: 200 },
     steps: [
       'Sign in as Manager (fixture PIN `1111`) on the touch terminal.',
       'Open the terminal menu → "KDS terminal" → "Kitchen mode" to reach the classic Kitchen order queue (not the role-layout board).',
@@ -403,7 +403,7 @@ export const launches: Launch[] = [
       problem:
         'In the classic Kitchen order queue, every incoming kitchen event invalidates and refetches the whole order queue, so under a steady stream of events the queue refetches far more often than the data actually changes, loading the Edge and the screen.',
       data:
-        'Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 120/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.',
+        'Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 20/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.',
       edgeCases: [
         'Each event invalidation triggers a full queue refetch rather than a targeted update.',
         'The refetch rate tracks the event rate, not the rate of real queue changes.',
@@ -411,7 +411,7 @@ export const launches: Launch[] = [
         'The queue must stay correct and readable while events arrive.',
       ],
       current:
-        'Observed in Chromium (request log), classic Kitchen mode reached as Manager: over five seconds the browser recorded 11 queue requests. A DOM observer recorded ten transitions from five order cards to a skeleton and back; each skeleton lasted approximately 5–8 ms. With an additional 200 ms diagnostic network delay, the skeleton was captured in a screenshot. Visible flicker at the default latency was not established.',
+        'Observed in Chromium on the classic Kitchen screen: with the preset’s 200 ms mock delay, the queue shows a skeleton between populated states. Across five five-second samples, the browser recorded 1–2 queue requests per sample; an accepted ticket appeared with its updated state.',
       expected:
         'The queue stays current under the event stream without refetching the entire queue on every single event; refetching is bounded to what actually changes or coalesced across bursts.',
       criteria: [
@@ -426,29 +426,29 @@ export const launches: Launch[] = [
     workspace: 'edge',
     title: 'Stop list editor',
     area: 'kitchen',
-    preset: { start: '/', role: 'manager', viewport: 'touch', dataset: 'large' },
+    preset: { start: '/', role: 'kitchen', viewport: 'touch', dataset: 'large', events: 0 },
     steps: [
-      'Sign in as Manager and open Kitchen management → Stop list.',
+      'Sign in as Kitchen and open Stop list.',
       'Read the current stop list: which items are fully stopped and which are limited to a remaining count.',
-      'Pick a catalog item to stop from the selector across the large catalog.',
-      'Put the item on stop, then return it to sale, and watch how the selector and the current list respond.',
+      'Find a catalog item to stop in the sale list across the large catalog.',
+      'Put the item on stop, then return it to sale, and watch how the sale and stop lists respond.',
     ],
-    codeEntry: ['pos-ui-g/src/components/kitchen/KitchenStopListTab.tsx', 'pos-ui-g/src/components/kitchen/KitchenManagementSection.tsx'],
+    codeEntry: ['pos-ui-g/src/components/kitchen/KitchenStopListBoard.tsx', 'pos-ui-g/src/components/kitchen/KitchenManagementSection.tsx'],
     brief: {
       problem:
         'The stop-list editor has to stay workable when the catalog is large and the stop list already holds many entries of mixed kinds (fully stopped vs limited-remaining) — finding an item to stop, reading its current state and returning it to sale must be quick and unambiguous.',
       data:
-        'Edge session, role Manager, viewport Touch (1280×800), dataset `large` (catalog of 220 items, stop list seeded with 21 entries). Reached via Kitchen management → Stop list.',
+        'Edge session, role Kitchen, viewport Touch (1280×800), dataset `large` (catalog of 220 items, stop list seeded with 21 entries, events disabled). Open Stop list in the kitchen layout.',
       edgeCases: [
-        'Entries of mixed kind: fully stopped ("Remaining 0", e.g. lab-item-3) alongside limited ("Remaining 4", e.g. lab-item-11).',
-        'Selecting a target from a 220-item catalog.',
-        'Round-trip: stop an item, then return it to sale, and keep the list and selector coherent.',
-        'All entries show their Cloud confirmation state ("Confirmed by Cloud / sent").',
+        'Entries of mixed kind: fully stopped (lab-item-3) alongside limited (lab-item-11, remaining 4).',
+        'Finding a target in a 220-item catalog.',
+        'Round-trip: stop an item, then return it to sale, and keep the stop and sale lists coherent.',
+        'Pending updates show their synchronization state.',
       ],
       current:
-        'Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector contains 220 catalog items. In the classic form, Send change is a button without submit behavior and produced no update request. Separately, the Kitchen role layout stopped and resumed item 5 in Chromium: both POST requests succeeded and the item moved between the stop and sale lists.',
+        'The Kitchen role layout lists stopped and sale items. In Chromium, stopping and resuming item 5 produced two successful POST requests and moved the item between the lists. The board does not display remaining quantity for the seeded limited entry. The separate classic form has a Send button that produced no update request.',
       expected:
-        'An operator can locate an item to stop, see at a glance which entries are full stops versus limited, and reliably return an item to sale, with the selector and current list staying consistent after each change — all without undue friction at this catalog and list size.',
+        'An operator can locate an item to stop, see at a glance which entries are full stops versus limited, and reliably return an item to sale, with the sale and stop lists staying consistent after each change — all without undue friction at this catalog and list size.',
       criteria: [
         'Finding and selecting an item to stop is efficient across the large catalog.',
         'Full-stop vs limited-remaining entries are clearly distinguishable in the list.',

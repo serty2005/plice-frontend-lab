@@ -227,7 +227,7 @@ The Platform client-view launches (PLATFORM-08…16) are authored exercises that
 
 **Problem:** In the classic Kitchen order queue, every incoming kitchen event invalidates and refetches the whole order queue, so under a steady stream of events the queue refetches far more often than the data actually changes, loading the Edge and the screen.
 
-**Inputs:** Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 120/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.
+**Inputs:** Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 20/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.
 
 **Steps:**
 
@@ -243,7 +243,7 @@ The Platform client-view launches (PLATFORM-08…16) are authored exercises that
 - This is the classic Kitchen mode specifically, not the role-layout queue board.
 - The queue must stay correct and readable while events arrive.
 
-**Current behaviour:** Observed in Chromium (request log), classic Kitchen mode reached as Manager: over five seconds the browser recorded 11 queue requests. A DOM observer recorded ten transitions from five order cards to a skeleton and back; each skeleton lasted approximately 5–8 ms. With an additional 200 ms diagnostic network delay, the skeleton was captured in a screenshot. Visible flicker at the default latency was not established.
+**Current behaviour:** Observed in Chromium on the classic Kitchen screen: with the preset’s 200 ms mock delay, the queue shows a skeleton between populated states. Across five five-second samples, the browser recorded 1–2 queue requests per sample; an accepted ticket appeared with its updated state.
 
 **Expected behaviour:** The queue stays current under the event stream without refetching the entire queue on every single event; refetching is bounded to what actually changes or coalesced across bursts.
 
@@ -257,23 +257,23 @@ The Platform client-view launches (PLATFORM-08…16) are authored exercises that
 
 **Problem:** The stop-list editor has to stay workable when the catalog is large and the stop list already holds many entries of mixed kinds (fully stopped vs limited-remaining) — finding an item to stop, reading its current state and returning it to sale must be quick and unambiguous.
 
-**Inputs:** Edge session, role Manager, viewport Touch (1280×800), dataset `large` (catalog of 220 items, stop list seeded with 21 entries). Reached via Kitchen management → Stop list.
+**Inputs:** Edge session, role Kitchen, viewport Touch (1280×800), dataset `large` (catalog of 220 items, stop list seeded with 21 entries). Open Stop list in the kitchen layout.
 
 **Steps:**
 
-1. Sign in as Manager and open Kitchen management → Stop list.
+1. Sign in as Kitchen and open Stop list.
 2. Read the current stop list: which items are fully stopped and which are limited to a remaining count.
-3. Pick a catalog item to stop from the selector across the large catalog.
-4. Put the item on stop, then return it to sale, and watch how the selector and the current list respond.
+3. Find a catalog item to stop in the sale list across the large catalog.
+4. Put the item on stop, then return it to sale, and watch how the sale and stop lists respond.
 
 **Boundary cases:**
 
-- Entries of mixed kind: fully stopped ("Remaining 0", e.g. lab-item-3) alongside limited ("Remaining 4", e.g. lab-item-11).
-- Selecting a target from a 220-item catalog.
+- Entries of mixed kind: fully stopped (lab-item-3) alongside limited (lab-item-11, remaining 4).
+- Finding a target in a 220-item catalog.
 - Round-trip: stop an item, then return it to sale, and keep the list and selector coherent.
-- All entries show their Cloud confirmation state ("Confirmed by Cloud / sent").
+- Pending updates show their synchronization state.
 
-**Current behaviour:** Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector contains 220 catalog items. In the classic form, Send change is a button without submit behavior and produced no update request. Separately, the Kitchen role layout stopped and resumed item 5 in Chromium: both POST requests succeeded and the item moved between the stop and sale lists.
+**Current behaviour:** The Kitchen role layout lists stopped and sale items. In Chromium, stopping and resuming item 5 produced two successful POST requests and moved the item between the lists. The board does not display remaining quantity for the seeded limited entry. The separate classic form has a Send button that produced no update request.
 
 **Expected behaviour:** An operator can locate an item to stop, see at a glance which entries are full stops versus limited, and reliably return an item to sale, with the selector and current list staying consistent after each change — all without undue friction at this catalog and list size.
 
