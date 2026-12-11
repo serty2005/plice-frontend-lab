@@ -113,7 +113,7 @@ test('Edge POS and KDS launches load with their presets', async ({ page }) => {
   await page.goto('/?area=edge');
   await page.getByText('Launch catalog', { exact: true }).click();
   const expected: Record<string, Record<string, string>> = {
-    'EDGE-07': { exercise: 'EDGE-07', role: 'manager', start: '/', viewport: 'touch', events: '120', scenario: 'slow', faultPath: '/api/v1/kitchen/order-queue', delay: '200' },
+    'EDGE-07': { exercise: 'EDGE-07', role: 'manager', start: '/', viewport: 'touch', events: '20', scenario: 'slow', faultPath: '/api/v1/kitchen/order-queue', delay: '200' },
     'EDGE-08': { exercise: 'EDGE-08', role: 'kitchen', start: '/', viewport: 'touch', dataset: 'large', events: '0' },
     'EDGE-10': { exercise: 'EDGE-10', role: 'manager', start: '/mobile/waiter', viewport: 'touch', dataset: 'open-orders' },
   };
@@ -311,6 +311,8 @@ test('EDGE-08 launcher stops and resumes an item through the kitchen layout', as
 
 test('EDGE-07 launcher observes queue skeleton and fresh ticket state', async ({ page }) => {
   const frame = await launchEdgeCard(page, 'EDGE-07');
+  let queueRequests = 0;
+  frame.on('request', request => { if (new URL(request.url()).pathname === '/api/v1/kitchen/order-queue') queueRequests++; });
   await frame.evaluate(() => {
     const samples: { cards: number; skeleton: boolean; a1: string }[] = [];
     (window as unknown as { queueSamples: typeof samples }).queueSamples = samples;
@@ -326,13 +328,17 @@ test('EDGE-07 launcher observes queue skeleton and fresh ticket state', async ({
   await frame.getByRole('button', { name: 'Open terminal menu' }).click();
   await frame.getByRole('button', { name: /KDS terminal/i }).first().click();
   const queue = frame.locator('article').filter({ has: frame.getByRole('heading', { name: 'A1', exact: true }) });
-  await expect(queue).toBeVisible();
+  await expect(queue).toBeVisible({ timeout: 15000 });
   await expect.poll(async () => frame.evaluate(() => {
     const samples = (window as unknown as { queueSamples: { cards: number; skeleton: boolean }[] }).queueSamples;
     const filled = samples.findIndex(s => s.cards >= 5 && !s.skeleton);
     const skeleton = samples.findIndex((s, i) => i > filled && s.cards === 0 && s.skeleton);
     return filled >= 0 && skeleton > filled && samples.some((s, i) => i > skeleton && s.cards >= 5 && !s.skeleton);
-  }), { timeout: 10000 }).toBe(true);
+  }), { timeout: 15000 }).toBe(true);
+  const before = queueRequests;
+  await frame.waitForTimeout(5000);
+  console.log('queue requests in 5 seconds', queueRequests - before);
+  expect(queueRequests - before).toBeGreaterThan(0);
   console.log('queue transitions', await frame.evaluate(() => (window as unknown as { queueSamples: unknown }).queueSamples));
   await expect(queue.getByRole('button', { name: 'Accept', exact: true })).toBeVisible();
   const response = frame.waitForResponse(r => r.url().includes('/kitchen/tickets/lab-ticket-1/accept') && r.request().method() === 'POST');

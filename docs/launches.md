@@ -191,7 +191,7 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 
 **Problem:** In the classic Kitchen order queue, every incoming kitchen event invalidates and refetches the whole order queue, so under a steady stream of events the queue refetches far more often than the data actually changes, loading the Edge and the screen.
 
-**Inputs:** Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 120/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.
+**Inputs:** Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 20/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.
 
 **Steps:**
 
@@ -207,7 +207,7 @@ Each Edge launch carries a structured **brief** shown in the launcher: the concr
 - This is the classic Kitchen mode specifically, not the role-layout queue board.
 - The queue must stay correct and readable while events arrive.
 
-**Current behaviour:** Observed in Chromium (request log), classic Kitchen mode reached as Manager: over five seconds the browser recorded 11 queue requests. A DOM observer recorded ten transitions from five order cards to a skeleton and back; each skeleton lasted approximately 5–8 ms. With an additional 200 ms diagnostic network delay, the skeleton was captured in a screenshot. Visible flicker at the default latency was not established.
+**Current behaviour:** Observed in Chromium on the classic Kitchen screen: with the preset’s 200 ms mock delay, the queue shows a skeleton between populated states. Across five five-second samples, the browser recorded 1–2 queue requests per sample; an accepted ticket appeared with its updated state.
 
 **Expected behaviour:** The queue stays current under the event stream without refetching the entire queue on every single event; refetching is bounded to what actually changes or coalesced across bursts.
 
