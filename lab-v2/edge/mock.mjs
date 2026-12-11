@@ -149,6 +149,12 @@ export async function handle({ method, path, body, state, settings, query }) {
     state.orders.push(order);
     return ok(order);
   }
+  const pricingMatch = route.match(/^\/orders\/(lab-order-\d+)\/pricing$/);
+  if (method === 'GET' && pricingMatch) {
+    const order = state.orders.find(row => row.id === pricingMatch[1]);
+    if (!order) return { status: 404, body: { code: 'ORDER_NOT_FOUND', message: 'Order not found' } };
+    return ok({ subtotal_minor: 0, grand_total_minor: 0, lines: [], discounts: [], surcharges: [] });
+  }
   if (method === 'GET' && route.startsWith('/orders/lab-order-')) {
     const order = state.orders.find(row => route === '/orders/' + row.id);
     if (order) return ok(order);

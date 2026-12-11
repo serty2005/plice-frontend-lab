@@ -391,7 +391,7 @@ export const launches: Launch[] = [
     workspace: 'edge',
     title: 'Classic Kitchen order queue under load',
     area: 'kitchen',
-    preset: { start: '/', role: 'manager', viewport: 'touch', events: 120 },
+    preset: { start: '/', role: 'manager', viewport: 'touch', events: 120, scenario: 'slow', faultPath: '/api/v1/kitchen/order-queue', delay: 200 },
     steps: [
       'Sign in as Manager (fixture PIN `1111`) on the touch terminal.',
       'Open the terminal menu → "KDS terminal" → "Kitchen mode" to reach the classic Kitchen order queue (not the role-layout board).',
@@ -403,7 +403,7 @@ export const launches: Launch[] = [
       problem:
         'In the classic Kitchen order queue, every incoming kitchen event invalidates and refetches the whole order queue, so under a steady stream of events the queue refetches far more often than the data actually changes, loading the Edge and the screen.',
       data:
-        'Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 120/min driving kitchen activity. The queue reads `GET /api/v1/kitchen/order-queue`.',
+        'Edge session, role Manager (a payment-bearing role, which reaches the classic Kitchen mode via terminal menu → KDS terminal → Kitchen mode — not the role-layout board the `kitchen` role opens). Viewport Touch (1280×800), `events` 120/min driving kitchen activity. The mock delays queue reads by 200 ms to make the skeleton observable; other requests are unaffected. The queue reads `GET /api/v1/kitchen/order-queue`.',
       edgeCases: [
         'Each event invalidation triggers a full queue refetch rather than a targeted update.',
         'The refetch rate tracks the event rate, not the rate of real queue changes.',
@@ -446,7 +446,7 @@ export const launches: Launch[] = [
         'All entries show their Cloud confirmation state ("Confirmed by Cloud / sent").',
       ],
       current:
-        'Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector contains 220 catalog items. Selecting item 5, entering a reason and clicking Send change produced no stop-list update request in this browser run; completing a stop/resume round-trip was not verified.',
+        'Observed in Chromium: the Stop list shows 21 entries (header "Stop list 21"), a mix of "Remaining 0" (full stop/blocked, e.g. lab-item-3) and "Remaining 4" (limited, e.g. lab-item-11); every entry reads "Confirmed by Cloud / sent". The item selector contains 220 catalog items. In the classic form, Send change is a button without submit behavior and produced no update request. Separately, the Kitchen role layout stopped and resumed item 5 in Chromium: both POST requests succeeded and the item moved between the stop and sale lists.',
       expected:
         'An operator can locate an item to stop, see at a glance which entries are full stops versus limited, and reliably return an item to sale, with the selector and current list staying consistent after each change — all without undue friction at this catalog and list size.',
       criteria: [
@@ -481,7 +481,7 @@ export const launches: Launch[] = [
         'Whether switching halls should preserve or legitimately clear the active order.',
       ],
       current:
-        'Observed in Chromium: with order A1 selected the header read "A1 #lab-orde…"; after tapping the Terrace hall chip the header changed to "No order selected" (orderResetOnHallSwitch = TRUE) and the A1 tile was no longer marked active. The selection is cleared by the hall switch rather than being retained. The UI also displayed a failure to read order pricing for this fixture.',
+        'Observed in Chromium: with order A1 selected the header read "A1 #lab-orde…"; after tapping the Terrace hall chip the header changed to "No order selected" (orderResetOnHallSwitch = TRUE) and the A1 tile was no longer marked active. The selection is cleared by the hall switch rather than being retained. Pricing for these empty synthetic orders is served by the mock.',
       expected:
         'Switching halls keeps the waiter oriented: either the active order is preserved when returning to its hall, or the clearing is intentional and clearly communicated so the waiter is not silently dropped out of the order they were working.',
       criteria: [

@@ -69,3 +69,11 @@ assert.ok(!kitchen.body.actor.permissions.includes('pos.payment.cash'));
 assert.ok(kitchen.body.actor.permissions.includes('pos.kitchen.view'));
 assert.equal((await handle({ method: 'GET', path: '/api/v1/ui/settings', query: new URLSearchParams(), settings: { role: 'kitchen' }, state })).body.role_layouts_enabled, true);
 console.log('Menu stop-list projection, live elapsed and kitchen role passed');
+
+const orderState = createState({dataset:'open-orders'});
+const pricing = await handle({method:'GET',path:'/api/v1/orders/lab-order-1/pricing',query:new URLSearchParams(),settings:{dataset:'open-orders'},state:orderState});
+assert.equal(pricing?.status, 200);
+assert.equal(pricing.body.grand_total_minor, 0);
+assert.equal(pricing.body.subtotal_minor, 0);
+assert.equal((await handle({method:'GET',path:'/api/v1/orders/lab-order-999/pricing',query:new URLSearchParams(),settings:{},state:orderState}))?.status, 404);
+console.log('Open order pricing passed');
