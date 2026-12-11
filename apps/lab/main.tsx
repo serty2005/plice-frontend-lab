@@ -195,6 +195,15 @@ function App() {
         <p className="lab-tracks">Two tracks: <strong>Survey</strong> — describe several findings with screen, steps, file and line, why it matters and a direction to improve; <strong>Solution</strong> — take one problem and address it end to end. There are no model answers. See the <a href="https://github.com/serty2005/plice-frontend-lab/blob/main/docs/candidate-guide.md" target="_blank" rel="noreferrer">candidate guide</a>.</p>
         <div className="lab-task-list">{launches.filter(launch => launch.workspace === area).map((launch: Launch) => <article key={launch.id}>
           <strong>{launch.id} · {launch.title}</strong><p className="lab-launch-area">{launch.area}</p>
+          {launch.brief && <dl className="lab-launch-brief">
+            <dt>Problem</dt><dd>{launch.brief.problem}</dd>
+            <dt>Input data</dt><dd>{launch.brief.data}</dd>
+            <dt>Edge cases</dt><dd><ul>{launch.brief.edgeCases.map(edge => <li key={edge}>{edge}</li>)}</ul></dd>
+            <dt>Current behaviour (observed)</dt><dd>{launch.brief.current}</dd>
+            <dt>Expected behaviour</dt><dd>{launch.brief.expected}</dd>
+            <dt>Improvement criteria</dt><dd><ul>{launch.brief.criteria.map(item => <li key={item}>{item}</li>)}</ul></dd>
+          </dl>}
+          <p className="lab-launch-code">Steps:</p>
           <ol>{launch.steps.map(step => <li key={step}>{step}</li>)}</ol>
           <p className="lab-launch-code">Start in code:</p>
           <ul className="lab-launch-entry">{launch.codeEntry.map(entry => <li key={entry}><code>{entry}</code></li>)}</ul>

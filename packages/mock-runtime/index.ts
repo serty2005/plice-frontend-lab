@@ -31,6 +31,7 @@ export const datasets = {
   'platform-licenses': 'Platform license requests queue',
   edge: 'Edge cases',
   partial: 'Partial coverage',
+  'open-orders': 'Open orders across halls',
 } as const;
 
 export const sizes = {

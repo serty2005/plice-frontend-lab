@@ -59,4 +59,23 @@ describe('launch catalog', () => {
       expect(record.level).toBeUndefined();
     }
   });
+
+  it('gives every Edge launch a well-formed brief', () => {
+    const edge = launches.filter(launch => launch.workspace === 'edge');
+    expect(edge.length).toBeGreaterThan(0);
+    for (const launch of edge) {
+      const brief = launch.brief;
+      expect(brief, `${launch.id} has no brief`).toBeDefined();
+      if (!brief) continue;
+      expect(brief.problem.length, `${launch.id} problem`).toBeGreaterThan(0);
+      expect(brief.data.length, `${launch.id} data`).toBeGreaterThan(0);
+      expect(brief.current.length, `${launch.id} current`).toBeGreaterThan(0);
+      expect(brief.expected.length, `${launch.id} expected`).toBeGreaterThan(0);
+      expect(brief.edgeCases.length, `${launch.id} edgeCases`).toBeGreaterThan(0);
+      expect(brief.criteria.length, `${launch.id} criteria`).toBeGreaterThan(0);
+      // The action sequence stays in `steps`; the brief supplies the other six
+      // owner-required components. A brief never leaks the top-level answer shape.
+      expect((launch as Record<string, unknown>).expected).toBeUndefined();
+    }
+  });
 });

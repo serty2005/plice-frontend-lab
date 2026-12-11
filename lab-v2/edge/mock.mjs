@@ -65,9 +65,17 @@ function kitchenView(state, nowMs) {
   return state.kitchen.map(order => ({ ...order, elapsed_seconds: Math.max(0, Math.round((nowMs - Date.parse(order.created_at)) / 1000)) }));
 }
 
+// Фикстура EDGE-10: несколько УЖЕ открытых заказов в разных залах (lab-floor, lab-terrace),
+// чтобы кандидат переключался между заказами и залами без ручного создания данных.
+function seedOrders(dataset) {
+  if (dataset !== 'open-orders') return [];
+  const specs = [['lab-floor-table-1', 'A1'], ['lab-floor-table-2', 'A2'], ['lab-terrace-table-1', 'T1']];
+  return specs.map(([table_id, table_name], i) => ({ id: `lab-order-${i + 1}`, edge_order_id: `lab-order-${i + 1}`, restaurant_id: restaurant, device_id: node, shift_id: 'lab-shift', status: 'open', version: 1, table_id, table_name, guest_count: 2 + i, opened_at: date, created_at: date, updated_at: date, lines: [] }));
+}
+
 export function createState(settings) {
   const dataset = settings?.dataset;
-  return { notifications: [{ ...fixture }], shift: baseShift(), cash: baseCash(), listeners: new Set(), sequence: 0, commands: new Map(), orders: [], catalog: buildCatalog(dataset), folders: buildFolders(), menu: buildMenu(dataset), kitchen: buildKitchen(), stopList: buildStopList(dataset) };
+  return { notifications: [{ ...fixture }], shift: baseShift(), cash: baseCash(), listeners: new Set(), sequence: 0, commands: new Map(), orders: seedOrders(dataset), catalog: buildCatalog(dataset), folders: buildFolders(), menu: buildMenu(dataset), kitchen: buildKitchen(), stopList: buildStopList(dataset) };
 }
 function publish(state, settings, scope) {
   if (settings?.events === false || settings?.events === 0 || settings?.events === 'off') return;
@@ -218,6 +226,38 @@ export function stream({ path, request, response, settings, getSettings, state }
     }
     previous = now;
   }, 250);
-  request.on('close', () => { clearInterval(timer); clearInterval(generator); state.listeners.delete(listener); });
+  // Burst ведёт реальное содержимое InfoCenter на границе уведомлений (/ui/notifications),
+  // а не только invalidate-сигналы: между refetch GET /ui/notifications возвращает изменившиеся
+  // данные. Два наблюдаемых эффекта по роли оператора задания:
+  //   manager (EDGE-01) — один повторяющийся инцидент эскалирует: occurrence_count растёт,
+  //     last_seen_at обновляется, при накоплении повторов уровень warning→danger (счётчик/цвет);
+  //   cashier (EDGE-02) — приходят НОВЫЕ отдельные уведомления: длина списка и число непрочитанных
+  //     растут со временем. Кадр мутации не привязан к частоте событий (раз в секунду, с потолком),
+  //     чтобы содержимое менялось читаемо, пока invalidate-поток идёт на полной частоте.
+  let infoCenterBurst = null;
+  if (path === '/api/v1/ui/events' && settings?.scenario === 'burst') {
+    let step = 0;
+    infoCenterBurst = setInterval(() => {
+      const live = getSettings?.() ?? settings;
+      if (live?.scenario !== 'burst') return;
+      step += 1;
+      const at = new Date().toISOString();
+      if (live?.role === 'cashier') {
+        if (state.notifications.length < 24) {
+          state.notifications.push({ ...fixture, id: `lab-burst-${state.sequence}-${step}`, notification_key: `lab-burst-${step}`, title: `Синтетическое событие ${step}`, message: `Поток информцентра: событие №${step}`, level: step % 4 === 0 ? 'danger' : 'warning', first_seen_at: at, last_seen_at: at, created_at: at, updated_at: at, occurrence_count: 1 });
+        }
+      } else {
+        const recurring = state.notifications.find(n => n.notification_key === 'lab-event');
+        if (recurring) {
+          recurring.occurrence_count += 1;
+          recurring.last_seen_at = at;
+          recurring.updated_at = at;
+          if (recurring.occurrence_count >= 5) { recurring.level = 'danger'; recurring.title = 'Критическое событие'; recurring.message = 'Повторяющийся инцидент эскалирован'; }
+        }
+      }
+      listener({ id: String(++state.sequence), type: 'pos.snapshot.invalidate', scope: 'info_center' });
+    }, 1000);
+  }
+  request.on('close', () => { clearInterval(timer); clearInterval(generator); if (infoCenterBurst) clearInterval(infoCenterBurst); state.listeners.delete(listener); });
   return true;
 }
