@@ -2,7 +2,7 @@
 
 The Lab provides selected Plice frontend source, a local synthetic backend, and launch presets. The [source-use terms](../LICENSE.md) describe what you may do with the provided code.
 
-Choose a track — Survey or Solution — and a launch from the catalog. Investigate the original screen, trace what you find into the source, and explain it. Use synthetic data for all examples. There is no expected result and no model answer; we assess the completeness of your submission and your approach to investigation and communication.
+Choose a track — Survey or Solution — and a launch from the catalog. Investigate the original screen, trace what you find into the source, and explain it. Use synthetic data for all examples. A launch may state the problem and what good looks like, but never how to get there: there is no model answer. We assess the completeness of your submission and your approach to investigation and communication.
 
 ## How submissions are public
 

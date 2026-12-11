@@ -1303,9 +1303,14 @@ h2 {
 .queue-columns .license-request-review { margin: 0; padding: 22px; border: 1px solid var(--line); }
 .selected-row { background: var(--brand-soft); }
 .host-columns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.host-ssh { min-width: 0; }
+.host-ssh textarea { min-height: 96px; }
+.ssh-command { margin: 0; padding: 16px; border-radius: 12px; background: var(--side); color: var(--side-ink); white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; }
+.ssh-result .platform-secondary-action { text-decoration: none; }
 @media (max-width: 1000px) { .queue-columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 767px) { .host-columns { display: grid; grid-template-columns: minmax(0, 1fr); } .queue-columns .license-request-review { padding: 16px; } }
 .data-table .platform-secondary-action { white-space: nowrap; }
+.host-ssh .implementation-wizard { margin: 0; border: 0; padding: 0; }
 
 /* Мобильный каркас и доступность: фокус различим на светлой и тёмной поверхности. */
 :root { --control-border: #728888; }

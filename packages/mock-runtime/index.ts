@@ -22,15 +22,21 @@ export const datasets = {
   standard: 'Standard',
   large: 'Large',
   stress: 'Stress',
-  'catalog-xl': 'Catalog XL',
+  'catalog-10k': 'Catalog · 10,000 items',
+  'inventory-xl': 'Inventory documents · stress',
   'floor-plan': 'Floor plans',
-  'owner-dashboard': 'Owner dashboard',
   'platform-xl': 'Platform XL',
   'platform-operations': 'Platform operations',
   'platform-deployment': 'Platform deployment detail',
   'platform-licenses': 'Platform license requests queue',
+  'platform-customer': 'Platform customer workspace',
+  'platform-customer-empty': 'Platform customer · empty workspace',
+  'platform-customer-empty-team': 'Platform customer · empty team',
+  'platform-customer-viewer': 'Platform customer · read-only viewer',
+  'platform-customer-welcome': 'Platform customer · no organizations',
   edge: 'Edge cases',
   partial: 'Partial coverage',
+  'open-orders': 'Open orders across halls',
 } as const;
 
 export const sizes = {
