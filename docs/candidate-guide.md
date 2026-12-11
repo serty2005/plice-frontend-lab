@@ -2,6 +2,8 @@
 
 Install Node.js 24 and run `npm ci`, then `npm run dev`. Open the local launcher and choose Cloud, Edge or Platform. The applications use synthetic data. Use Reset data to restore a session and Request log to inspect mock requests.
 
+The Cloud launch briefs in [the catalog](launches.md) describe the problem, inputs, actions, edge cases, observed and expected behavior, and improvement criteria. Use the specified fixture and viewport when reproducing a brief; choose your own approach to the solution.
+
 Explore the available screens and trace observations into the source. Choose one track:
 
 - **Survey:** describe several findings. For each, include the screen and reproduction steps, a screenshot, file and line, why it matters, a direction for improvement and an estimate of scope.

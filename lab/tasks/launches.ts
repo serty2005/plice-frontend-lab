@@ -75,10 +75,10 @@ export const launches: Launch[] = [
     ],
     currentBehavior: [
       'Opening the catalog renders all 10,000 rows at once; the "All items" tree node reports 10000.',
-      'The first row becomes visible roughly 5.4 s after the screen opens.',
-      'The page holds about 190,000 DOM nodes, and the browser logs long main-thread tasks of up to ~2.2 s while the list settles.',
+      'The first row becomes visible roughly 5.1 s after the screen opens.',
+      'The page holds about 190,000 DOM nodes, and the browser logs long main-thread tasks of up to ~1.0 s while the list settles.',
       'The catalog items request returns the whole collection in one response of about 2.9 MB (no server-side paging).',
-      'Typing a query filters to the matching row in about 0.6 s.',
+      'Typing a query filters to the matching row in about 1.1 s including a 0.5 s observation pause.',
     ],
     expectedBehavior: [
       'The catalog becomes usable within a short, roughly constant time no matter how many items it holds.',
@@ -116,7 +116,7 @@ export const launches: Launch[] = [
     edgeCases: [
       'A document whose header matches a search but which sits on a later page (INV-096 on page 2, INV-121-LATE).',
       'A position that appears only in a document’s item lines and in no header ("Saffron threads" in INV-073 and INV-118).',
-      'Combining a Type or Status filter with a text search and then paging.',
+      'Select Unposted, search for Fjord, and page forward: the match appears on the second filtered page.',
       'Reaching the last page (page 3, 40 rows), where Next is disabled.',
     ],
     currentBehavior: [
@@ -126,6 +126,7 @@ export const launches: Launch[] = [
       'Opening a document works: the detail panel loads and shows its item lines (document detail and stock ledger both return 200), each line listing its number, catalog item name, quantity/unit and cost.',
       '"Saffron threads" appears only in the item lines of INV-073 and INV-118 and in no document header, so the list search never surfaces those documents — searching "Saffron" returns nothing on every page, and the position becomes visible only after opening one of the two documents.',
       'With an active search, paging to the next or previous page re-runs the same header-only match against the newly loaded page; it does not accumulate across pages and never reaches line contents.',
+      'With Unposted and Fjord selected, page 1 shows no rows and page 2 shows one; selecting Purchase instead yields 36 documents and Fjord on its first page.',
       'Type and Status are server-side filter dropdowns; the warehouse filter is a "Warehouses" control.',
     ],
     expectedBehavior: [
@@ -147,7 +148,7 @@ export const launches: Launch[] = [
     area: 'restaurants',
     preset: { start: '/?route=restaurants&section=floor&restaurant=restaurant-1', role: 'organization_manage', dataset: 'floor-plan', viewport: 'tablet' },
     problem:
-      'The floor-plan editor places and saves tables but does nothing to stop them from overlapping: two tables can be dropped on the exact same spot and saved with no warning, producing a plan where tables sit on top of each other. A table placed fully underneath another cannot even be selected on the canvas, so the layout no longer matches the real room.',
+      'The floor-plan editor places and saves tables but does nothing to stop them from overlapping: two tables can be dropped on the exact same spot and saved with no warning, producing a plan where tables sit on top of each other. The resulting layout no longer matches the real room.',
     inputs: [
       'Preset: restaurants → floor at /?route=restaurants&section=floor&restaurant=restaurant-1.',
       'Role: organization_manage.',
@@ -172,7 +173,7 @@ export const launches: Launch[] = [
       'Placing a table writes a default layout (x 10, y 10, width 12, height 12, rectangle, rotation 0) that can then be rotated and repositioned by numeric percentage inputs.',
       'Saving a layout succeeds and persists: the layout PATCH returns 200 and the table’s version increments; reopening the plan shows the table still placed and the unplaced list drops from three to two.',
       'The editor already prevents a table from leaving the plan: pushing a table to the far edge and rotating it so its rotated footprint exceeds the plan shows "Check position, size and rotation…" and disables Save.',
-      'It does NOT prevent overlap: placing a second table at the same coordinates as the first also returns 200 and saves with no warning, leaving two tables stacked on the identical spot. The lower table is then covered and cannot be clicked/selected on the canvas.',
+      'It does NOT prevent overlap: placing a second table at the same coordinates as the first also returns 200 and saves with no warning, leaving two tables stacked on the identical spot. Both layouts remain persisted at the same coordinates.',
     ],
     expectedBehavior: [
       'When tables would overlap, the editor makes the collision visible — warning or blocking the save — before the layout is persisted.',
