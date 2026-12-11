@@ -197,7 +197,7 @@ export const launches: Launch[] = [
         'The same notification_key must collapse to one card, not a new card per event.',
         'The occurrence count and last-seen time must keep moving while the key stays the same.',
         'The severity transition (warning → danger) and the title/message change must both land in the open dialog, not only after reopening it.',
-        'The header unread badge and the card can disagree (badge stays at 1 while the card escalates).',
+        'Check the header unread badge while the card escalates.',
       ],
       current:
         'Observed in Chromium: one card changed from "Тестовое событие" / "Синтетическое уведомление информцентра" to "Критическое событие" / "Повторяющийся инцидент эскалирован" within 8 seconds. An occurrence counter was not visible in the card text.',
@@ -297,7 +297,7 @@ export const launches: Launch[] = [
       problem:
         'The cash-close reconciliation is a multi-field form (amount, withdrawal mode, variance reason, confirm) that must stay fully usable on a phone-sized terminal with an on-screen keyboard — every field reachable and the confirm never hidden.',
       data:
-        'Edge session, role Manager, viewport Phone (360×640). On phone the Cash area is an accordion, so "Step 2: POS cash session" must be expanded first. Mock shift `lab-cash` expected cash 5000. The variance-reason field renders only when the entered amount differs from expected (variance ≠ 0), and a reason of at least 4 characters is required to confirm a non-zero variance.',
+        'Edge session, role Manager, viewport Phone (360×640). On phone the Cash area is an accordion, so "Step 2: POS cash session" must be expanded first. Mock shift `lab-cash` expected cash 5000. With full withdrawal the expected remaining balance is 0; the variance-reason field renders when the actual amount differs from that balance (variance ≠ 0), and a reason of at least 4 characters is required to confirm a non-zero variance.',
       edgeCases: [
         'With the on-screen keyboard open, the amount field, the variance-reason field and the confirm button must all stay reachable.',
         'Entering a variance must reveal the reason field without pushing confirm off-screen.',
