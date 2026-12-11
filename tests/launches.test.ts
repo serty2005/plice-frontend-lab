@@ -45,6 +45,7 @@ describe('launch catalog', () => {
     for (const id of ['EDGE-07', 'EDGE-08', 'EDGE-10']) expect(edge.has(id)).toBe(true);
     expect(edge.get('EDGE-07')?.area).toBe('kitchen');
     expect(edge.get('EDGE-08')?.area).toBe('kitchen');
+    expect(edge.get('EDGE-08')?.preset.role).toBe('kitchen');
     expect(edge.has('EDGE-05')).toBe(false);
     expect(edge.has('EDGE-09')).toBe(false);
     expect(edge.get('EDGE-10')?.preset.start).toBe('/mobile/waiter');

@@ -114,7 +114,7 @@ test('Edge POS and KDS launches load with their presets', async ({ page }) => {
   await page.getByText('Launch catalog', { exact: true }).click();
   const expected: Record<string, Record<string, string>> = {
     'EDGE-07': { exercise: 'EDGE-07', role: 'manager', start: '/', viewport: 'touch', events: '120', scenario: 'slow', faultPath: '/api/v1/kitchen/order-queue', delay: '200' },
-    'EDGE-08': { exercise: 'EDGE-08', role: 'manager', start: '/', viewport: 'touch', dataset: 'large' },
+    'EDGE-08': { exercise: 'EDGE-08', role: 'kitchen', start: '/', viewport: 'touch', dataset: 'large', events: '0' },
     'EDGE-10': { exercise: 'EDGE-10', role: 'manager', start: '/mobile/waiter', viewport: 'touch', dataset: 'open-orders' },
   };
   for (const [id, match] of Object.entries(expected)) {
@@ -269,4 +269,74 @@ test('Platform registry launch opens the large dataset and monitoring', async ({
   await frame.getByRole('link', { name: 'Monitoring', exact: true }).first().click();
   await expect(frame.getByRole('heading', { name: 'Monitoring', exact: true })).toBeVisible();
   await expect(frame.locator('tbody tr')).toHaveCount(25);
+});
+
+async function launchEdgeCard(page: Page, id: string) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/?area=edge');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: id }).getByRole('button', { name: 'Load launch' }).click();
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const popup = page.waitForEvent('popup');
+  await page.getByRole('link', { name: 'Open original app' }).click();
+  const frame = await popup;
+  for (let i = 0; i < 4; i++) await frame.locator('[data-skbtn="1"]').first().click();
+  return frame;
+}
+
+test('EDGE-08 launcher stops and resumes an item through the kitchen layout', async ({ page }) => {
+  const frame = await launchEdgeCard(page, 'EDGE-08');
+  expect(new URL(page.url()).searchParams.get('role')).toBe('kitchen');
+  await expect(frame.getByRole('heading', { name: 'A1', exact: true })).toBeVisible();
+  await frame.getByRole('button', { name: 'Stop list', exact: true }).click();
+  await expect(frame.locator('#kds-sale-lab-item-5')).toBeVisible();
+  await frame.locator('#kds-stop-open-lab-item-5').click();
+  let response = frame.waitForResponse(r => r.url().includes('/kitchen/stop-list-updates') && r.request().method() === 'POST');
+  await frame.locator('#kds-stop-reason-out').click();
+  let result = await response;
+  expect(result.status()).toBe(200);
+  expect(result.request().postDataJSON()).toMatchObject({ catalog_item_id: 'lab-item-5', active: true });
+  await expect(frame.locator('#kds-stop-lab-item-5')).toBeVisible();
+  if (process.env.LAB_EVIDENCE_DIR) await frame.screenshot({ path: `${process.env.LAB_EVIDENCE_DIR}/launcher-08-stopped.png` });
+  response = frame.waitForResponse(r => r.url().includes('/kitchen/stop-list-updates') && r.request().method() === 'POST');
+  await frame.locator('#kds-stop-resume-lab-item-5').click();
+  result = await response;
+  expect(result.status()).toBe(200);
+  expect(result.request().postDataJSON()).toMatchObject({ catalog_item_id: 'lab-item-5', active: false });
+  await expect(frame.locator('#kds-sale-lab-item-5')).toBeVisible();
+  if (process.env.LAB_EVIDENCE_DIR) await frame.screenshot({ path: `${process.env.LAB_EVIDENCE_DIR}/launcher-08-resumed.png` });
+});
+
+test('EDGE-07 launcher observes queue skeleton and fresh ticket state', async ({ page }) => {
+  const frame = await launchEdgeCard(page, 'EDGE-07');
+  await frame.evaluate(() => {
+    const samples: { cards: number; skeleton: boolean; a1: string }[] = [];
+    (window as unknown as { queueSamples: typeof samples }).queueSamples = samples;
+    const record = () => {
+      const cards = [...document.querySelectorAll('article')];
+      const sample = { cards: cards.length, skeleton: !!document.querySelector('.animate-pulse'), a1: cards.find(card => card.querySelector('h3')?.textContent === 'A1')?.textContent ?? '' };
+      const last = samples.at(-1);
+      if (!last || last.cards !== sample.cards || last.skeleton !== sample.skeleton || last.a1 !== sample.a1) samples.push(sample);
+    };
+    new MutationObserver(record).observe(document.body, { childList: true, subtree: true });
+    record();
+  });
+  await frame.getByRole('button', { name: 'Open terminal menu' }).click();
+  await frame.getByRole('button', { name: /KDS terminal/i }).first().click();
+  const queue = frame.locator('article').filter({ has: frame.getByRole('heading', { name: 'A1', exact: true }) });
+  await expect(queue).toBeVisible();
+  await expect.poll(async () => frame.evaluate(() => {
+    const samples = (window as unknown as { queueSamples: { cards: number; skeleton: boolean }[] }).queueSamples;
+    const filled = samples.findIndex(s => s.cards >= 5 && !s.skeleton);
+    const skeleton = samples.findIndex((s, i) => i > filled && s.cards === 0 && s.skeleton);
+    return filled >= 0 && skeleton > filled && samples.some((s, i) => i > skeleton && s.cards >= 5 && !s.skeleton);
+  }), { timeout: 10000 }).toBe(true);
+  console.log('queue transitions', await frame.evaluate(() => (window as unknown as { queueSamples: unknown }).queueSamples));
+  await expect(queue.getByRole('button', { name: 'Accept', exact: true })).toBeVisible();
+  const response = frame.waitForResponse(r => r.url().includes('/kitchen/tickets/lab-ticket-1/accept') && r.request().method() === 'POST');
+  await queue.getByRole('button', { name: 'Accept', exact: true }).click();
+  expect((await response).status()).toBe(200);
+  await expect.poll(async () => frame.evaluate(() => (window as unknown as { queueSamples: { a1: string }[] }).queueSamples.some(sample => sample.a1.includes('Accepted') && sample.a1.includes('Start'))), { timeout: 10000 }).toBe(true);
+  console.log('accepted ticket observed in A1');
+  if (process.env.LAB_EVIDENCE_DIR) await frame.screenshot({ path: `${process.env.LAB_EVIDENCE_DIR}/launcher-07-fresh.png` });
 });
