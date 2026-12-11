@@ -217,6 +217,16 @@ test('Cloud launch cards stay clickable at desktop and narrow widths', async ({ 
   }
 });
 
+test('Cloud catalog launch opens the 10,000-item list', async ({ page }) => {
+  await page.goto('/?area=cloud');
+  await page.getByText('Launch catalog', { exact: true }).click();
+  await page.locator('article').filter({ hasText: 'CLOUD-02' }).getByRole('button', { name: 'Load launch', exact: true }).click();
+  expect(Object.fromEntries(new URL(page.url()).searchParams)).toMatchObject({ exercise: 'CLOUD-02', dataset: 'catalog-10k' });
+  await page.getByRole('button', { name: 'Launch app' }).click();
+  const frame = page.frameLocator('iframe[title="Cloud UI"]');
+  await expect.poll(async () => frame.locator('tbody tr').count(), { timeout: 30000 }).toBeGreaterThan(5000);
+});
+
 test('Cloud inventory documents launch renders its first page', async ({ page }) => {
   await page.goto('/?area=cloud');
   await page.getByText('Launch catalog', { exact: true }).click();

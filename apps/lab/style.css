@@ -145,4 +145,6 @@ button.lab-area { text-align: left; cursor: pointer; color: var(--lab-ink); }
 .lab-launch-entry { margin: 0; padding-left: 18px; }
 .lab-launch-entry code { font-size: 12px; }
 .lab-launch-note { font-size: 12px; color: var(--lab-muted); font-style: italic; }
+.lab-launch-problem { font-size: 13px; line-height: 1.45; margin: 6px 0 0; }
 .lab-task-list ol { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.45; }
+.lab-launch-entry { font-size: 13px; line-height: 1.45; }

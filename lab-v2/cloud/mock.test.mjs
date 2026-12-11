@@ -15,23 +15,40 @@ test('bulk menu update applies and rejects unknown catalog without partial write
 
 test('inventory documents paginate and reset',async()=>{const settings={dataset:'large',role:'organization_manage'},state=createState(settings);const get=offset=>handle({method:'GET',path:'/api/v1/inventory/documents/',query:new URLSearchParams({restaurant_id:'restaurant-1',limit:'50',offset:String(offset)}),settings,state});const first=(await get(0)).body,second=(await get(50)).body;assert.equal(first.length,50);assert.equal(second.length,50);assert.equal((await get(100)).body.length,0);assert.notEqual(first[0].id,second[0].id);assert.deepEqual(createState(settings).documents,state.documents)});
 
-test('catalog-xl has linked folders and supports editing catalog and menu items',async()=>{
- const config={dataset:'catalog-xl',role:'organization_manage'},state=createState(config);
- const get=path=>handle({state,method:'GET',path:'/api/v1'+path,settings:config});
- const items=(await get('/master-data/catalog/items')).body, folders=(await get('/master-data/catalog/folders')).body;
- const tags=(await get('/master-data/catalog/tags')).body, categories=(await get('/master-data/catalog/analytics-categories')).body;
- assert.equal(items.length,2000); assert.ok(folders.length>=30); assert.ok(folders.some(folder=>folder.parent_id));
- const folderIds=new Set(folders.map(folder=>folder.id));
- assert.ok(folders.every(folder=>!folder.parent_id||folderIds.has(folder.parent_id)));
- assert.ok(items.every(item=>folderIds.has(item.folder_id)));
- assert.ok(tags.length>0&&categories.length>0);
- const tagIds=new Set(tags.map(tag=>tag.id)),itemIds=new Set(items.map(item=>item.id));
- assert.ok((await get('/master-data/catalog/item-tags')).body.every(link=>tagIds.has(link.tag_id)&&itemIds.has(link.catalog_item_id)));
- const changed=await handle({state,method:'PATCH',path:'/api/v1/master-data/catalog/items/item-1',body:{name:'Updated item'},settings:config});
- assert.equal(changed.body.name,'Updated item'); assert.equal((await get('/master-data/catalog/items')).body[0].name,'Updated item');
- const price=await handle({state,method:'PATCH',path:'/api/v1/master-data/menu/items/menu-1',body:{price:55000},settings:config});
- assert.equal(price.body.price,55000); assert.equal((await get('/master-data/menu/items')).body[0].price,55000);
- assert.equal(createState(config).collections['/master-data/menu/items'][0].price,45000);
+test('catalog-10k opens the original catalog with 10,000 deterministic items',async()=>{
+ const config={dataset:'catalog-10k',role:'organization_manage'};
+ const a=createState(config),b=createState(config);
+ assert.equal(a.collections['/master-data/catalog/items'].length,10000);
+ assert.deepEqual(a.collections['/master-data/catalog/items'],b.collections['/master-data/catalog/items']);
+ const items=(await handle({state:a,method:'GET',path:'/api/v1/master-data/catalog/items',settings:config})).body;
+ assert.equal(items.length,10000);
+ assert.equal(new Set(items.map(item=>item.id)).size,10000);
+ assert.equal(new Set(items.map(item=>item.sku)).size,10000);
+});
+
+test('inventory-xl spreads documents and keeps matches beyond the first page',async()=>{
+ const settings={dataset:'inventory-xl',role:'organization_manage'},state=createState(settings);
+ const get=params=>handle({method:'GET',path:'/api/v1/inventory/documents/',query:new URLSearchParams({restaurant_id:'restaurant-1',limit:'50',...params}),settings,state});
+ const all=(await get({limit:'500'})).body;
+ assert.equal(all.length,140);
+ // Varied types, statuses and warehouses make the server-side filters meaningful.
+ assert.ok(new Set(all.map(d=>d.type)).size>=3);
+ assert.ok(all.some(d=>d.status==='posted')&&all.some(d=>d.status==='unposted'));
+ assert.ok(new Set(all.map(d=>d.warehouse_id)).size===3);
+ // The warehouse filter is honoured on the server (not only on the loaded page).
+ const cold=(await get({limit:'500',warehouse_id:'warehouse-2'})).body;
+ assert.ok(cold.length>0&&cold.every(d=>d.warehouse_id==='warehouse-2'));
+ // Planted matches live on later pages: INV-096 (supplier), INV-113 (reason), INV-121 (external number).
+ const supplier=all.find(d=>d.supplier_name_snapshot==='Fjord Imports');
+ assert.equal(supplier.id,'document-096');
+ assert.equal(all.findIndex(d=>d.id===supplier.id)>=50,true);
+ assert.ok(all.find(d=>d.reason_text==='Count line: Nasi Goreng').id==='document-113');
+ assert.ok(all.find(d=>d.external_number==='INV-121-LATE').id==='document-121');
+ // Pagination is purely offset/limit over the whole set.
+ const first=(await get({offset:'0'})).body,second=(await get({offset:'50'})).body;
+ assert.equal(first.length,50);assert.equal(second.length,50);
+ assert.notEqual(first[0].id,second[0].id);
+ assert.deepEqual(createState(settings).documents,state.documents);
 });
 
 test('floor plans provide unplaced tables and atomically save layouts',async()=>{
@@ -49,19 +66,4 @@ test('floor plans provide unplaced tables and atomically save layouts',async()=>
  const second={id:unplaced[1].id,...layout,expected_version:unplaced[1].cloud_version};
  assert.equal((await save([first,second])).status,409); assert.equal((await get('/master-data/floor/tables')).body.find(t=>t.id===second.id).layout,null);
  assert.equal(createState(settings).collections['/master-data/floor/tables'][0].layout,null);
-});
-
-test('dashboard analytics honor scope and agree on sales totals',async()=>{
- const settings={dataset:'owner-dashboard',role:'organization_manage'},state=createState(settings);
- const get=(path,params={})=>handle({state,method:'GET',path:'/api/v1/reporting/'+path,settings,query:new URLSearchParams({restaurant_id:'restaurant-1',business_date_from:'2026-10-28',business_date_to:'2026-10-30',...params})});
- const overview=(await get('sales-overview')).body, categories=(await get('sales-breakdown/categories')).body, items=(await get('sales-breakdown/items')).body, hours=(await get('sales-hourly')).body, settlements=(await get('settlements')).body;
- const total=Number(overview.totals[0].gross_minor);
- assert.ok(total>0); assert.equal(categories.reduce((s,x)=>s+x.revenue_minor,0),total); assert.equal(items.reduce((s,x)=>s+x.revenue_minor,0),total); assert.equal(hours.reduce((s,x)=>s+x.total_revenue_minor,0),total); assert.equal(settlements.sales[0].gross_minor,total); assert.equal(settlements.settlements.reduce((s,x)=>s+x.net_minor,0),total); assert.equal(overview.daily.reduce((s,x)=>s+Number(x.gross_minor),0),total);
- assert.deepEqual((await get('sales-overview',{sales_point_id:'other'})).body.totals,[]); assert.deepEqual((await get('sales-overview',{currency_code:'USD'})).body.totals,[]);
- assert.ok((await get('cash-session-summary')).body.length); assert.ok((await get('provider-commissions')).body.length);
- assert.notEqual(Number((await get('sales-overview',{restaurant_id:'restaurant-2'})).body.totals[0].gross_minor),total);
- assert.ok(Number((await get('sales-overview',{business_date_from:'2026-10-29'})).body.totals[0].gross_minor)<total);
- for(const path of ['sales-breakdown/categories','sales-breakdown/items','sales-hourly','cash-session-summary','provider-commissions']) assert.deepEqual((await get(path,{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body,[]);
- assert.deepEqual((await get('sales-overview',{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body.totals,[]);
- assert.deepEqual((await get('settlements',{business_date_from:'2020-01-01',business_date_to:'2020-01-02'})).body.sales,[]);
 });

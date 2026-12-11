@@ -1,5 +1,4 @@
 // Local synthetic fixtures only. Do not mount this handler in production.
-import {dashboardReport} from './dashboard.mjs';
 const prefix='/api/v1', now='2026-10-30T12:00:00Z';
 const base={status:'published',cloud_version:1,created_at:now,updated_at:now};
 const restaurant={...base,status:'active',id:'restaurant-1',name:'Demo Restaurant',timezone:'Asia/Makassar',currency:'IDR',legal_entity_ids:[],legal_entities_revision:1,business_day_mode:'standard',business_day_boundary_local_time:'05:00'};
@@ -33,17 +32,8 @@ export function createState(settings={}) {
   const source=collections[path][0]; collections[path].push({...source,id:`${id}-${n}`,restaurant_id:`restaurant-${n}`,...(id==='menu'?{category_id:`category-${n}`}:{})});
  }
  if(dataset==='empty') for(const key of Object.keys(collections)) if(key.startsWith('/master-data/catalog/')||key.startsWith('/master-data/modifiers/')||key.startsWith('/master-data/menu/')) collections[key]=[];
- const count=({large:100,stress:1000,edge:4,'catalog-xl':2000})[dataset]||1, items=collections['/master-data/catalog/items'];
+ const count=({large:100,stress:1000,edge:4,'catalog-10k':10000})[dataset]||1, items=collections['/master-data/catalog/items'];
  for(let n=2;n<=count;n++) items.push({...items[0],id:`item-${n}`,name:dataset==='edge'?['','Crème brûlée 🍮','Free item — 零','Very long '+ 'catalog name '.repeat(12)][n-1]:`Demo item ${String(n).padStart(4,'0')}`,sku:`LAB-${n}`,status:dataset==='edge'&&n===3?'draft':dataset==='edge'&&n===4?'archived':'published'});
- if(dataset==='catalog-xl') {
-  const folders=collections['/master-data/catalog/folders'];
-  for(let n=2;n<=41;n++) folders.push({...base,id:`folder-${n}`,parent_id:n<=9?'folder-1':`folder-${2+((n-10)%8)}`,name:`Catalog folder ${String(n).padStart(2,'0')}`,sort_order:n});
-  for(let n=1;n<items.length;n++) items[n].folder_id=`folder-${2+(n%40)}`;
-  const tags=collections['/master-data/catalog/tags'], categories=collections['/master-data/catalog/analytics-categories'];
-  for(let n=2;n<=5;n++) { tags.push({...base,id:`tag-${n}`,name:`Tag ${n}`,code:`TAG-${n}`}); categories.push({...base,id:`analytics-${n}`,name:`Category ${n}`,code:`CATEGORY-${n}`}); }
-  const links=collections['/master-data/catalog/item-tags'];
-  for(let n=1;n<items.length;n++) links.push({catalog_item_id:items[n].id,tag_id:`tag-${1+(n%5)}`,cloud_version:1,created_at:now});
- }
  if(dataset==='large'||dataset==='stress') {
   const options=collections['/master-data/modifiers/options'];
   for(let n=2;n<=100;n++) options.push({...options[0],id:`option-${n}`,name:`Option ${String(n).padStart(3,'0')}`});
@@ -52,7 +42,13 @@ export function createState(settings={}) {
  collections['/master-data/floor/floor-plans']=[];
  collections['/master-data/restaurant-sections']=[];
  collections['/master-data/floor/tables']=[];
- if(dataset==='owner-dashboard') collections['/master-data/sales-points']=restaurants.map((restaurant,i)=>({id:`point-${i+1}`,restaurant_id:restaurant.id,name:`Counter ${i+1}`,analytics_tag:`counter-${i+1}`,default_table_id:'',is_active:true,version:1,created_at:now,updated_at:now}));
+ // Several warehouses so the server-side warehouse filter has real options; the
+ // inventory-xl documents below are spread across them (see the documents builder).
+ if(dataset==='inventory-xl') collections['/master-data/warehouses']=[
+  {id:'warehouse-1',restaurant_id:'restaurant-1',name:'Main store',is_default:true,is_active:true,created_at:now,updated_at:now},
+  {id:'warehouse-2',restaurant_id:'restaurant-1',name:'Cold room',is_default:false,is_active:true,created_at:now,updated_at:now},
+  {id:'warehouse-3',restaurant_id:'restaurant-1',name:'Bar store',is_default:false,is_active:true,created_at:now,updated_at:now},
+ ];
  if(dataset==='floor-plan') {
   for(let n=1;n<=6;n++) {
    const plan=`floor-${n}`, section=`section-${n}`;
@@ -61,7 +57,21 @@ export function createState(settings={}) {
    for(let i=1;i<=3;i++) collections['/master-data/floor/tables'].push({...base,id:`table-${n}-${i}`,restaurant_id:'restaurant-1',floor_plan_id:plan,section_id:section,name:`Table ${n}-${i}`,seats:4,layout:null});
   }
  }
- const documents=dataset==='large' ? Array.from({length:100},(_,i)=>({id:`document-${String(i+1).padStart(3,'0')}`,restaurant_id:'restaurant-1',warehouse_id:'warehouse-1',type:'PURCHASE',status:'unposted',origin:'cloud',is_system_approval:false,business_date_local:'2026-10-30',occurred_at:now,created_at:now,updated_at:now,current_revision_number:1,external_number:`INV-${String(i+1).padStart(3,'0')}`})) : [];
+ // 'large' keeps 100 plain purchase documents (back-compat for existing launches/tests).
+ // 'inventory-xl' spreads 140 documents across types, statuses and warehouses, with a few
+ // deliberate matches placed beyond the first page so the loaded-page-only search is observable.
+ const plainDoc=i=>({id:`document-${String(i+1).padStart(3,'0')}`,restaurant_id:'restaurant-1',warehouse_id:'warehouse-1',type:'PURCHASE',status:'unposted',origin:'cloud',is_system_approval:false,business_date_local:'2026-10-30',occurred_at:now,created_at:now,updated_at:now,current_revision_number:1,external_number:`INV-${String(i+1).padStart(3,'0')}`});
+ const xlDoc=i=>{
+  const n=i+1, pad=String(n).padStart(3,'0');
+  const type=['PURCHASE','WASTE','INVENTORY_COUNT','TRANSFER'][i%4];
+  const doc={...plainDoc(i),warehouse_id:`warehouse-${1+(i%3)}`,type,status:n%5===0?'posted':'unposted',
+   supplier_name_snapshot:type==='PURCHASE'?`Supplier ${1+(i%7)}`:'',reason_text:type==='WASTE'?`Spoilage batch ${pad}`:''};
+  if(n===96){doc.type='PURCHASE';doc.supplier_name_snapshot='Fjord Imports';}
+  if(n===113){doc.type='INVENTORY_COUNT';doc.reason_text='Count line: Nasi Goreng';}
+  if(n===121) doc.external_number='INV-121-LATE';
+  return doc;
+ };
+ const documents=dataset==='large'?Array.from({length:100},(_,i)=>plainDoc(i)):dataset==='inventory-xl'?Array.from({length:140},(_,i)=>xlDoc(i)):[];
  return {authenticated:true,sequence:0,collections,documents};
 }
 const ok=body=>({status:200,body});
@@ -96,14 +106,13 @@ export async function handle({method,path,query=new URLSearchParams(),body={},se
  if(route==='/auth/me'&&method==='GET') return state.authenticated?ok(identity):error(401,'UNAUTHORIZED');
  if(!state.authenticated) return error(401,'UNAUTHORIZED');
  if(method==='GET') {
-  if(settings.dataset==='owner-dashboard') { const report=dashboardReport(route,query); if(report!==undefined)return ok(report); }
   if(route==='/license/capabilities')return ok({scope:{tenant_id:'demo',server_id:'local'},generation:'demo',server_now:now,valid_until:'2099-01-01T00:00:00Z',allowed});
   if(route==='/license/entitlements')return ok({tenant_id:'demo',server_id:'local',version:1,status:'active',entitlements:Object.fromEntries(allowed.map(key=>[key,true])),issued_at:now,expires_at:'2099-01-01T00:00:00Z'});
   if(route==='/restaurants')return ok(selected?[selected,...restaurants.filter(x=>x.id!==selected.id)]:restaurants);
   if(route.startsWith('/restaurants/')) {const match=restaurants.find(x=>route===`/restaurants/${x.id}`); if(match)return ok(match);}
   if(route==='/currencies')return ok([currency]);
   if(route==='/inventory/documents/') { const rows=state.documents.filter(row=>(!query.get('restaurant_id')||row.restaurant_id===query.get('restaurant_id'))&&(!query.get('status')||row.status===query.get('status'))&&(!query.get('type')||row.type===query.get('type'))&&(!query.get('warehouse_id')||row.warehouse_id===query.get('warehouse_id'))); const offset=Number(query.get('offset')||0), limit=Number(query.get('limit')||50); return ok(rows.slice(offset,offset+limit)); }
-  if(emptyReads.has(route) || restaurants.some(row=>route==='/restaurants/'+row.id+'/devices')) return ok([]);
+  if((emptyReads.has(route) && !state.collections[route]?.length) || restaurants.some(row=>route==='/restaurants/'+row.id+'/devices')) return ok([]);
   if(route==='/finance/legal-entities' || route==='/finance/expenses') return ok({items:[]});
   if(route==='/reporting/settlements') return ok({sales:[],settlements:[],pending_compensations_count:0});
   if(route==='/reporting/sales-overview') return ok({

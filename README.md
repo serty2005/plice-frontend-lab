@@ -23,7 +23,7 @@ Open `http://127.0.0.1:4170`. Choose a workspace, open **Launch catalog**, choos
 
 The launcher controls fixture size, role, locale, response delay, event rate and faults. For a scoped fault, enter the request path and select **Apply test conditions** on an active session. **Request log** shows fixture calls and their HTTP status. **Reset data** restores the initial data. **Copy scenario link** records the launch and the local settings so you can reopen the same setup.
 
-The [launch catalog](docs/launches.md) lists how to reach each state and where to start reading the source. There are no model answers: find the problem on the screen, trace it into the source and explain it. Match the configuration and workload when comparing measurements. Secondary screens may have incomplete fixture coverage. Unknown API calls receive `501 MOCK_UNHANDLED` and appear in the request log. The published Platform workspace covers synthetic read-only operations. Deployment and provisioning workflows are unavailable.
+The [launch catalog](docs/launches.md) lists how to reach each state and where to start reading the source; the Cloud launches also carry a brief with the problem and what good looks like. There are no model answers: the brief never prescribes a fix, so you still trace the cause into the source and decide how to improve it. Match the configuration and workload when comparing measurements. Secondary screens may have incomplete fixture coverage. Unknown API calls receive `501 MOCK_UNHANDLED` and appear in the request log. The published Platform workspace covers synthetic read-only operations. Deployment and provisioning workflows are unavailable.
 
 ## Check
 

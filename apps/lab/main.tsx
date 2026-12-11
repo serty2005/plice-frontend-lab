@@ -192,10 +192,22 @@ function App() {
           <tbody>{audit.map((entry, index) => <tr key={index}><td>{entry.method}</td><td>{entry.path}</td><td>{entry.status}</td><td>{entry.kind}</td></tr>)}</tbody></table>
       </details>}
       <details className="lab-tasks"><summary>Launch catalog</summary>
-        <p className="lab-tracks">Two tracks: <strong>Survey</strong> — describe several findings with screen, steps, file and line, why it matters and a direction to improve; <strong>Solution</strong> — take one problem and address it end to end. There are no model answers. See the <a href="https://github.com/serty2005/plice-frontend-lab/blob/main/docs/candidate-guide.md" target="_blank" rel="noreferrer">candidate guide</a>.</p>
+        <p className="lab-tracks">Two tracks: <strong>Survey</strong> — describe several findings with screen, steps, file and line, why it matters and a direction to improve; <strong>Solution</strong> — take one problem and address it end to end. Each launch states the problem and what good looks like; how to get there is yours to find. See the <a href="https://github.com/serty2005/plice-frontend-lab/blob/main/docs/candidate-guide.md" target="_blank" rel="noreferrer">candidate guide</a>.</p>
         <div className="lab-task-list">{launches.filter(launch => launch.workspace === area).map((launch: Launch) => <article key={launch.id}>
           <strong>{launch.id} · {launch.title}</strong><p className="lab-launch-area">{launch.area}</p>
+          {launch.problem && <p className="lab-launch-problem">{launch.problem}</p>}
+          {launch.inputs?.length ? <><p className="lab-launch-code">Inputs:</p>
+            <ul className="lab-launch-entry">{launch.inputs.map(item => <li key={item}>{item}</li>)}</ul></> : null}
+          <p className="lab-launch-code">Actions:</p>
           <ol>{launch.steps.map(step => <li key={step}>{step}</li>)}</ol>
+          {launch.edgeCases?.length ? <><p className="lab-launch-code">Edge cases:</p>
+            <ul className="lab-launch-entry">{launch.edgeCases.map(item => <li key={item}>{item}</li>)}</ul></> : null}
+          {launch.currentBehavior?.length ? <><p className="lab-launch-code">Current behavior:</p>
+            <ul className="lab-launch-entry">{launch.currentBehavior.map(item => <li key={item}>{item}</li>)}</ul></> : null}
+          {launch.expectedBehavior?.length ? <><p className="lab-launch-code">Expected behavior:</p>
+            <ul className="lab-launch-entry">{launch.expectedBehavior.map(item => <li key={item}>{item}</li>)}</ul></> : null}
+          {launch.improvementCriteria?.length ? <><p className="lab-launch-code">Improvement criteria:</p>
+            <ul className="lab-launch-entry">{launch.improvementCriteria.map(item => <li key={item}>{item}</li>)}</ul></> : null}
           <p className="lab-launch-code">Start in code:</p>
           <ul className="lab-launch-entry">{launch.codeEntry.map(entry => <li key={entry}><code>{entry}</code></li>)}</ul>
           {launch.notes && <p className="lab-launch-note">{launch.notes}</p>}

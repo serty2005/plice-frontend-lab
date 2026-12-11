@@ -49,13 +49,36 @@ describe('launch catalog', () => {
     expect(edge.get('EDGE-10')?.preset.start).toBe('/mobile/waiter');
   });
 
-  it('carries no acceptance, expected or timer fields', () => {
+  it('carries no acceptance, scoring or timer fields', () => {
     for (const launch of launches) {
       const record = launch as Record<string, unknown>;
       expect(record.acceptance).toBeUndefined();
-      expect(record.expected).toBeUndefined();
       expect(record.minutes).toBeUndefined();
       expect(record.level).toBeUndefined();
+    }
+  });
+
+  it('gives every Cloud launch a full investigation brief', () => {
+    const cloud = launches.filter(launch => launch.workspace === 'cloud');
+    expect(cloud.map(launch => launch.id).sort()).toEqual(['CLOUD-02', 'CLOUD-07', 'CLOUD-09']);
+    for (const launch of cloud) {
+      expect(launch.problem?.length, `${launch.id} problem`).toBeGreaterThan(0);
+      expect(launch.inputs?.length, `${launch.id} inputs`).toBeGreaterThan(0);
+      expect(launch.steps.length, `${launch.id} steps`).toBeGreaterThan(0);
+      expect(launch.edgeCases?.length, `${launch.id} edgeCases`).toBeGreaterThan(0);
+      expect(launch.currentBehavior?.length, `${launch.id} currentBehavior`).toBeGreaterThan(0);
+      expect(launch.expectedBehavior?.length, `${launch.id} expectedBehavior`).toBeGreaterThan(0);
+      expect(launch.improvementCriteria?.length, `${launch.id} improvementCriteria`).toBeGreaterThan(0);
+    }
+  });
+
+  it('keeps the three retained Cloud launches on their new datasets', () => {
+    const byId = new Map(launches.map(launch => [launch.id, launch]));
+    expect(byId.get('CLOUD-02')?.preset.dataset).toBe('catalog-10k');
+    expect(byId.get('CLOUD-07')?.preset.dataset).toBe('inventory-xl');
+    expect(byId.get('CLOUD-09')?.preset.dataset).toBe('floor-plan');
+    for (const removed of ['CLOUD-01', 'CLOUD-03', 'CLOUD-04', 'CLOUD-05', 'CLOUD-06', 'CLOUD-08', 'CLOUD-10']) {
+      expect(byId.has(removed), `${removed} removed`).toBe(false);
     }
   });
 });
